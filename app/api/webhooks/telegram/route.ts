@@ -5,6 +5,7 @@ import {
   getProjectSubmissionBlockReason,
 } from '@/lib/projects/governance';
 import { processInboundWebhook } from '@/lib/services/ingestion';
+import { fetchBackend } from '@/lib/api/backend-client';
 
 /**
  * Telegram Bot Webhook Endpoint
@@ -72,6 +73,39 @@ export async function POST(req: NextRequest) {
             { status: 403 }
           );
         }
+      }
+
+      // 1. Attempt Unified Django Backend bridge
+      try {
+        const backendRes = await fetchBackend<Record<string, unknown>>('/integrations/simulate/', {
+          method: 'POST',
+          body: {
+            channel: 'telegram',
+            providerMessageId: body.providerMessageId,
+            providerEventId: body.providerEventId,
+            senderRaw: body.senderRaw,
+            projectId: body.projectId,
+            messageText: body.messageText || 'Field telemetry submission via Telegram',
+            attachments: body.attachments,
+          },
+          timeoutMs: 3000,
+        });
+        if (backendRes.ok && backendRes.data) {
+          return NextResponse.json(backendRes.data, { status: 200 });
+        }
+        if (backendRes.status === 403) {
+          return NextResponse.json(
+            {
+              error:
+                backendRes.error?.message ||
+                'Field submissions are locked until Platform Administrator approval.',
+              code: 'project_approval_required',
+            },
+            { status: 403 }
+          );
+        }
+      } catch {
+        // Fallback to local in-memory ingestion store
       }
 
       const result = processInboundWebhook({
