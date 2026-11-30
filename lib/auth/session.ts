@@ -1,8 +1,27 @@
 import { cookies } from 'next/headers';
-import { ActivityRecord, CivoraUser, Project, ProjectTask, SessionData, Submission, UserRole } from '@/types';
+import {
+  ActivityRecord,
+  CivoraUser,
+  PerformanceAssessment,
+  PerformanceException,
+  Project,
+  ProjectTask,
+  ReportingPolicy,
+  SessionData,
+  Submission,
+  UserRole,
+} from '@/types';
 import { getMockUserByRole, registerMockUser } from './mock-adapter';
 import { fetchBackend } from '@/lib/api/backend-client';
-import { DEMO_ACTIVITIES, DEMO_PROJECTS, DEMO_SUBMISSIONS, DEMO_TASKS } from '@/lib/mock-data/fixtures';
+import {
+  DEMO_ACTIVITIES,
+  DEMO_PERFORMANCE_ASSESSMENTS,
+  DEMO_PERFORMANCE_EXCEPTIONS,
+  DEMO_PROJECTS,
+  DEMO_REPORTING_POLICY,
+  DEMO_SUBMISSIONS,
+  DEMO_TASKS,
+} from '@/lib/mock-data/fixtures';
 
 const SESSION_COOKIE_NAME = 'civora_session';
 const REFRESH_COOKIE_NAME = 'civora_refresh';
@@ -316,4 +335,45 @@ export async function getServerTasksAndActivities(): Promise<{
     }
   }
   return { tasks: DEMO_TASKS, activities: DEMO_ACTIVITIES };
+}
+
+/**
+ * Fetch live performance assessments, exceptions, and policy from the Django Backend.
+ */
+export async function getServerPerformance(): Promise<{
+  assessments: PerformanceAssessment[];
+  exceptions: PerformanceException[];
+  policy: ReportingPolicy;
+}> {
+  const session = await getSessionData();
+  if (session?.accessToken) {
+    try {
+      const backendRes = await fetchBackend<{
+        assessments?: PerformanceAssessment[];
+        exceptions?: PerformanceException[];
+        policy?: ReportingPolicy;
+      }>('/performance/assessments/', {
+        method: 'GET',
+        accessToken: session.accessToken,
+      });
+      if (backendRes.ok && backendRes.data) {
+        return {
+          assessments: Array.isArray(backendRes.data.assessments)
+            ? backendRes.data.assessments
+            : DEMO_PERFORMANCE_ASSESSMENTS,
+          exceptions: Array.isArray(backendRes.data.exceptions)
+            ? backendRes.data.exceptions
+            : DEMO_PERFORMANCE_EXCEPTIONS,
+          policy: backendRes.data.policy || DEMO_REPORTING_POLICY,
+        };
+      }
+    } catch {
+      // Fall back to in-memory store
+    }
+  }
+  return {
+    assessments: DEMO_PERFORMANCE_ASSESSMENTS,
+    exceptions: DEMO_PERFORMANCE_EXCEPTIONS,
+    policy: DEMO_REPORTING_POLICY,
+  };
 }

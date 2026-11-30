@@ -1,6 +1,6 @@
 import React from 'react';
-import { getCurrentUser } from '@/lib/auth/session';
-import { DEMO_USERS, DEMO_PERFORMANCE_ASSESSMENTS, DEMO_REPORTING_POLICY } from '@/lib/mock-data/fixtures';
+import { getCurrentUser, getServerPerformance } from '@/lib/auth/session';
+import { DEMO_USERS } from '@/lib/mock-data/fixtures';
 import { PerformanceDashboard } from '@/app/(engineer)/components/PerformanceDashboard';
 
 export const metadata = {
@@ -9,12 +9,13 @@ export const metadata = {
 
 export default async function PerformancePage() {
   const user = (await getCurrentUser()) || DEMO_USERS.project_engineer;
+  const { assessments, policy } = await getServerPerformance();
 
   return (
     <PerformanceDashboard
       user={user}
-      initialAssessments={DEMO_PERFORMANCE_ASSESSMENTS}
-      initialPolicy={DEMO_REPORTING_POLICY}
+      initialAssessments={assessments}
+      initialPolicy={policy}
     />
   );
 }

@@ -49,6 +49,7 @@ export function ActivityTasks({
   const handleAcceptTask = (task: ProjectTask) => {
     if (!canReview) return;
 
+    const notes = acceptanceNote || 'Engineering sign-off confirmed based on field evidence.';
     const updated = tasks.map((t) => {
       if (t.id === task.id) {
         return {
@@ -56,7 +57,7 @@ export function ActivityTasks({
           status: 'completed' as const,
           acceptedBy: user.name,
           acceptedAt: new Date().toISOString(),
-          acceptanceNotes: acceptanceNote || 'Engineering sign-off confirmed based on field evidence.',
+          acceptanceNotes: notes,
         };
       }
       return t;
@@ -67,6 +68,18 @@ export function ActivityTasks({
     setAcceptanceNote('');
     setFeedbackMessage(`Task ${task.code} accepted as complete with engineering sign-off.`);
     setTimeout(() => setFeedbackMessage(null), 3500);
+
+    fetch('/api/tasks', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        taskId: task.id,
+        status: 'completed',
+        acceptanceNotes: notes,
+      }),
+    }).catch(() => {
+      // Optimistic state preserved
+    });
   };
 
   return (

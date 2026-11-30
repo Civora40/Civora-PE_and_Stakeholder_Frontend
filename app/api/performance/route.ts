@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCurrentUser } from '@/lib/auth/session';
+import { fetchBackend } from '@/lib/api/backend-client';
+import { getCurrentUser, getSessionData } from '@/lib/auth/session';
 import { can } from '@/lib/permissions/rbac';
 import {
   getPerformanceAssessments,
@@ -8,9 +9,11 @@ import {
   recordPerformanceException,
   updateReportingPolicy,
 } from '@/lib/services/performance';
+import { PerformanceAssessment, PerformanceException, ReportingPolicy } from '@/types';
 
 export async function GET(req: NextRequest) {
-  const user = await getCurrentUser();
+  const session = await getSessionData();
+  const user = session?.user ?? (await getCurrentUser());
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -21,6 +24,25 @@ export async function GET(req: NextRequest) {
 
   const { searchParams } = new URL(req.url);
   const projectId = searchParams.get('projectId');
+
+  if (session?.accessToken) {
+    const query = projectId && projectId !== 'all' ? `?projectId=${encodeURIComponent(projectId)}` : '';
+    const backendRes = await fetchBackend<{
+      assessments: PerformanceAssessment[];
+      exceptions: PerformanceException[];
+      policy: ReportingPolicy;
+    }>(`/performance/assessments/${query}`, {
+      method: 'GET',
+      accessToken: session.accessToken,
+    });
+    if (backendRes.ok && backendRes.data) {
+      return NextResponse.json({
+        assessments: backendRes.data.assessments || [],
+        exceptions: backendRes.data.exceptions || [],
+        policy: backendRes.data.policy,
+      });
+    }
+  }
 
   let assessments = getPerformanceAssessments();
   const exceptions = getPerformanceExceptions();
@@ -52,7 +74,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const user = await getCurrentUser();
+  const session = await getSessionData();
+  const user = session?.user ?? (await getCurrentUser());
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -65,13 +88,42 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json();
-  const { personnelId, personnelName, period, type, reason, excludedPeriodsCount, supportingEvidenceRef } = body;
+  const { personnelId, personnelName, period, type, reason, excludedPeriodsCount, supportingEvidenceRef, projectId } = body;
 
   if (!personnelId || !period || !type || !reason) {
     return NextResponse.json(
       { error: 'personnelId, period, type, and reason are required' },
       { status: 400 }
     );
+  }
+
+  if (session?.accessToken) {
+    const backendRes = await fetchBackend<{
+      exception: PerformanceException;
+      updatedAssessment: PerformanceAssessment;
+    }>('/performance/exceptions/', {
+      method: 'POST',
+      accessToken: session.accessToken,
+      body: {
+        personnelId,
+        projectId,
+        period,
+        type,
+        reason,
+        excludedPeriodsCount: Number(excludedPeriodsCount) || 1,
+        supportingEvidenceRef,
+      },
+    });
+    if (backendRes.ok && backendRes.data) {
+      return NextResponse.json(
+        {
+          success: true,
+          exception: backendRes.data.exception,
+          updatedAssessment: backendRes.data.updatedAssessment,
+        },
+        { status: 201 }
+      );
+    }
   }
 
   const result = recordPerformanceException(
@@ -91,7 +143,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  const user = await getCurrentUser();
+  const session = await getSessionData();
+  const user = session?.user ?? (await getCurrentUser());
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
@@ -104,6 +157,18 @@ export async function PUT(req: NextRequest) {
   }
 
   const body = await req.json();
+
+  if (session?.accessToken) {
+    const backendRes = await fetchBackend<ReportingPolicy>('/performance/policy/', {
+      method: 'PATCH',
+      accessToken: session.accessToken,
+      body,
+    });
+    if (backendRes.ok && backendRes.data) {
+      return NextResponse.json({ policy: backendRes.data }, { status: 200 });
+    }
+  }
+
   const updatedPolicy = updateReportingPolicy(body, user);
 
   return NextResponse.json({ policy: updatedPolicy }, { status: 200 });
