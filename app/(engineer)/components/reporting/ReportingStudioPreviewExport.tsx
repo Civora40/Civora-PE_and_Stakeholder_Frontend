@@ -100,11 +100,38 @@ export function ReportingStudioPreviewExport({
     window.print();
   };
 
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
     setDownloading(true);
+    try {
+      const res = await fetch(`/api/reports/${report.id}/render/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ format: 'pdf' }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.downloadUrl) {
+          const downloadRes = await fetch(data.downloadUrl);
+          if (downloadRes.ok) {
+            const blob = await downloadRes.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${report.reportNumber || 'Civora_Report'}.pdf`;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+            setDownloading(false);
+            return;
+          }
+        }
+      }
+    } catch {
+      // Graceful fallback to client-side print
+    }
     setTimeout(() => {
       setDownloading(false);
-      // Simulate real PDF generation and trigger standard print dialog
       window.print();
     }, 600);
   };
