@@ -30,6 +30,19 @@ import {
   MOCK_USERS,
 } from '@/lib/mock-data/fixtures';
 
+interface SignInProfile {
+  name?: string;
+  email?: string;
+  organizationName?: string;
+}
+
+interface StoredAuthSession {
+  role: MarketplaceRole;
+  name?: string;
+  email?: string;
+  organizationName?: string;
+}
+
 interface MarketplaceContextValue {
   isPreviewMode: boolean;
   isAuthenticated: boolean;
@@ -37,7 +50,7 @@ interface MarketplaceContextValue {
   adminEmail: string | null;
   currentRole: MarketplaceRole;
   currentUser: MarketplaceUser;
-  signIn: (role: MarketplaceRole) => void;
+  signIn: (role: MarketplaceRole, profile?: SignInProfile) => void;
   signOut: () => void;
   signInAdmin: (email: string) => void;
   signOutAdmin: () => void;
@@ -93,6 +106,17 @@ interface MarketplaceContextValue {
 
 const KYC_STORAGE_KEY = 'civora_mkt_kyc_apps_v1';
 const ADMIN_AUTH_STORAGE_KEY = 'civora_mkt_admin_auth_v1';
+const USER_AUTH_STORAGE_KEY = 'civora_mkt_user_auth_v1';
+
+function deriveNameFromEmail(email: string): string {
+  const local = email.split('@')[0]?.trim() || '';
+  if (!local) return '';
+  return local
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+}
 
 const SEEDED_KYC_APPLICATIONS: KYCSubmission[] = [
   {
@@ -140,7 +164,20 @@ const SEEDED_KYC_APPLICATIONS: KYCSubmission[] = [
 const MarketplaceContext = createContext<MarketplaceContextValue | null>(null);
 
 export function MarketplaceProvider({ children }: { children: React.ReactNode }) {
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [authSession, setAuthSession] = useState<StoredAuthSession | null>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const raw = window.localStorage.getItem(USER_AUTH_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as StoredAuthSession;
+        if (parsed && parsed.role) return parsed;
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return null;
+  });
+  const isAuthenticated = Boolean(authSession);
   const [adminEmail, setAdminEmail] = useState<string | null>(() => {
     if (typeof window === 'undefined') return null;
     try {
@@ -150,7 +187,9 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     }
   });
   const isAdminAuthenticated = Boolean(adminEmail);
-  const [currentRole, setCurrentRole] = useState<MarketplaceRole>('mkt_buyer');
+  const [currentRole, setCurrentRole] = useState<MarketplaceRole>(
+    () => authSession?.role || 'mkt_buyer'
+  );
   const [addresses, setAddresses] = useState<DeliveryAddress[]>(INITIAL_ADDRESSES);
   const [selectedAddressId, setSelectedAddressId] = useState<string>(INITIAL_ADDRESSES[0].id);
   const [brands] = useState<Brand[]>(INITIAL_BRANDS);
@@ -205,9 +244,25 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     return defaultDraft;
   });
 
-  // Sync KYC applications across browser tabs via storage event
+  // Sync KYC applications and user session across browser tabs via storage event
   useEffect(() => {
     const handleStorage = (e: StorageEvent) => {
+      if (e.key === USER_AUTH_STORAGE_KEY) {
+        if (!e.newValue) {
+          setAuthSession(null);
+          return;
+        }
+        try {
+          const parsed = JSON.parse(e.newValue) as StoredAuthSession;
+          if (parsed && parsed.role) {
+            setAuthSession(parsed);
+            setCurrentRole(parsed.role);
+          }
+        } catch {
+          // Ignore
+        }
+        return;
+      }
       if (e.key !== KYC_STORAGE_KEY || !e.newValue) return;
       try {
         const parsed = JSON.parse(e.newValue) as {
@@ -224,6 +279,18 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
+  const persistUserSession = (session: StoredAuthSession | null) => {
+    try {
+      if (session) {
+        window.localStorage.setItem(USER_AUTH_STORAGE_KEY, JSON.stringify(session));
+      } else {
+        window.localStorage.removeItem(USER_AUTH_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
+
   const persistKycState = (applications: KYCSubmission[], draft: KYCSubmission) => {
     try {
       window.localStorage.setItem(
@@ -235,20 +302,62 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     }
   };
 
-  const currentUser = MOCK_USERS[currentRole];
+  const baseUser = MOCK_USERS[currentRole];
+  const currentUser: MarketplaceUser = authSession
+    ? {
+        ...baseUser,
+        name:
+          authSession.name?.trim() ||
+          (kycDraft.fullName.trim() && kycDraft.role === currentRole
+            ? kycDraft.fullName.trim()
+            : '') ||
+          baseUser.name,
+        email: authSession.email?.trim() || baseUser.email,
+        organizationName:
+          authSession.organizationName?.trim() ||
+          (kycDraft.organizationName.trim() && kycDraft.role === currentRole
+            ? kycDraft.organizationName.trim()
+            : '') ||
+          baseUser.organizationName,
+      }
+    : baseUser;
+
   const selectedAddress =
     addresses.find((a) => a.id === selectedAddressId) ||
     addresses.find((a) => !a.archived) ||
     addresses[0];
 
-  const signIn = (role: MarketplaceRole) => {
+  const signIn = (role: MarketplaceRole, profile?: SignInProfile) => {
+    const cleanEmail = profile?.email?.trim();
+    const cleanName =
+      profile?.name?.trim() ||
+      (kycDraft.fullName.trim() &&
+      (!cleanEmail || kycDraft.email.toLowerCase() === cleanEmail.toLowerCase())
+        ? kycDraft.fullName.trim()
+        : '') ||
+      (cleanEmail ? deriveNameFromEmail(cleanEmail) : '') ||
+      MOCK_USERS[role].name;
+    const cleanOrg =
+      profile?.organizationName?.trim() ||
+      (kycDraft.organizationName.trim() && kycDraft.role === role
+        ? kycDraft.organizationName.trim()
+        : undefined);
+
+    const nextSession: StoredAuthSession = {
+      role,
+      name: cleanName,
+      email: cleanEmail || MOCK_USERS[role].email,
+      organizationName: cleanOrg,
+    };
     setCurrentRole(role);
-    setIsAuthenticated(true);
+    setAuthSession(nextSession);
+    persistUserSession(nextSession);
   };
 
   const signOut = () => {
-    setIsAuthenticated(false);
+    setAuthSession(null);
     setCurrentRole('mkt_buyer');
+    persistUserSession(null);
   };
 
   const signInAdmin = (email: string) => {
@@ -272,7 +381,11 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
 
   const switchRole = (role: MarketplaceRole) => {
     setCurrentRole(role);
-    setIsAuthenticated(true);
+    const nextSession: StoredAuthSession = authSession
+      ? { ...authSession, role }
+      : { role, name: MOCK_USERS[role].name, email: MOCK_USERS[role].email };
+    setAuthSession(nextSession);
+    persistUserSession(nextSession);
   };
 
   const protectedHref = (targetPath: string, role: 'buyer' | 'vendor' = 'buyer') => {

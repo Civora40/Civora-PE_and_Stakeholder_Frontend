@@ -32,9 +32,8 @@ function LoginInner() {
       setError('Enter your registered email address.');
       return;
     }
-    signIn(role);
-    const defaultTarget = role === 'mkt_vendor' ? '/vendor' : '/buyer/rfqs';
-    router.push(sanitizeRedirectPath(rawRedirect, defaultTarget));
+    signIn(role, { email: email.trim() });
+    router.push(sanitizeRedirectPath(rawRedirect, '/'));
   };
 
   return (
@@ -148,7 +147,7 @@ function LoginInner() {
             type="submit"
             className="w-full py-3.5 rounded-xl bg-[#001237] hover:bg-[#18243D] text-white text-sm font-bold transition-colors shadow-sm"
           >
-            Continue to {role === 'mkt_vendor' ? 'Vendor Workbench' : 'Buyer Workspace'}
+            Sign In to Civora Marketplace
           </button>
 
           <div className="flex items-center justify-between text-xs pt-1">

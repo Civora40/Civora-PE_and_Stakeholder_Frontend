@@ -241,8 +241,8 @@ export default function FerrovantCivoraLandingPage() {
       {/* ================================================================= */}
       {/* 1. FRAMED FULL-BLEED DARK HERO (Exact Ferrovant Hero Geometry)    */}
       {/* ================================================================= */}
-      <section className="p-2 sm:p-3.5 bg-[#F6F8FB]">
-        <div className="relative rounded-[22px] sm:rounded-[28px] overflow-hidden bg-[#001237] min-h-[640px] sm:min-h-[720px] lg:min-h-[820px] flex flex-col justify-between">
+      <section className="p-0 sm:p-3.5 bg-[#F6F8FB]">
+        <div className="relative rounded-none sm:rounded-[28px] overflow-hidden bg-[#001237] min-h-[640px] sm:min-h-[720px] lg:min-h-[820px] flex flex-col justify-between">
           {/* Full-bleed background photography */}
           <Image
             src="/images/hero_tower.jpg"

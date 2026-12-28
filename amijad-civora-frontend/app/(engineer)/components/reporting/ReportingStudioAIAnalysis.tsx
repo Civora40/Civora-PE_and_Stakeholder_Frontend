@@ -117,6 +117,7 @@ export function ReportingStudioAIAnalysis({
   const [chatInput, setChatInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [isRetrievalExpanded, setIsRetrievalExpanded] = useState(false);
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const chatScrollRef = useRef<HTMLDivElement>(null);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -127,7 +128,7 @@ export function ReportingStudioAIAnalysis({
     }
   }, [messages, isTyping]);
 
-  const handleSendMessage = (e?: React.FormEvent) => {
+  const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!chatInput.trim() || isTyping) return;
 
@@ -143,71 +144,62 @@ export function ReportingStudioAIAnalysis({
     setChatInput('');
     setIsTyping(true);
 
-    setTimeout(() => {
-      let aiResponseText = '';
-      let citations: Array<{ label: string; ref: string }> = [];
-      let retrieval: Array<{ title: string; score: number; excerpt: string }> = [];
+    try {
+      const response = await fetch('/api/ai/research/query', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          projectId: selectedProjectId,
+          query,
+          topic: selectedTopic,
+          threadId: activeThreadId,
+        }),
+      });
 
-      if (query.toLowerCase().includes('gap') || query.toLowerCase().includes('missing')) {
-        aiResponseText = `Based on authorized project records for ${selectedTopic}:
-
-1. Missing Baseline Soil Permeability Test
-Lab break records for Chainage 14+500 are pending confirmation from the geotechnical testing sub-contractor (Flagged for Review).
-
-2. Incomplete Stormwater Runoff Calibration
-Submittal #SUB-2024-082 lacks the 100-year flood hydraulic model calculations. Recommend requesting clarification before finalizing the environmental clearance section.`;
-        citations = [{ label: 'Submittal Register W42', ref: 'SUB-2024-082' }];
-        retrieval = [
-          {
-            title: 'Submittal #SUB-2024-082: Stormwater Drainage & Bio-Swale Calculations',
-            score: 0.96,
-            excerpt:
-              'Preliminary calculation package submitted; hydraulic peak storm model attachment is pending.',
-          },
-        ];
-      } else if (query.toLowerCase().includes('draft') || query.toLowerCase().includes('summarize')) {
-        aiResponseText = `Draft Section: Environmental Compliance & Ecological Stabilization
-
-Field monitoring across the reporting period demonstrates adherence to National Environmental Standards Regulations. Analysis of vegetation reinstatement and topsoil preservation indicates an 88% survival rate across restored parcels, surpassing the contractual benchmark of 80%(Eco-Monitor Q3, 2026). Continuous dust suppression and silt fencing maintained ambient particulate levels within permissible limits.`;
-        citations = [{ label: 'Eco-Monitor Q3, 2026', ref: 'SUB-2024-099' }];
-        retrieval = [
-          {
-            title: 'Quarterly Environmental Audit Q3 2026',
-            score: 0.95,
-            excerpt:
-              '88% survival rate recorded on stabilized slopes; zero non-compliance notices issued by state inspectors.',
-          },
-        ];
+      const payload = await response.json().catch(() => ({}));
+      if (response.ok && payload?.success && payload?.data?.aiMessage) {
+        if (payload.data.thread?.id) {
+          setActiveThreadId(payload.data.thread.id);
+        }
+        const backendAiMsg = payload.data.aiMessage;
+        const aiMsg: ChatMessage = {
+          id: backendAiMsg.id || `ai-${Date.now()}`,
+          sender: 'ai',
+          text: backendAiMsg.text || 'Grounded analysis completed.',
+          timestamp:
+            backendAiMsg.timestamp ||
+            new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          citations: backendAiMsg.citations || [],
+          retrievalResults: backendAiMsg.retrievalResults || [],
+        };
+        setMessages((prev) => [...prev, aiMsg]);
       } else {
-        aiResponseText = `Analysis for "${query}":
-
-Civora AI analyzed 24 verified project records and field submissions. The evidence supports strong adherence to sustainable geotechnical protocols, with verified reductions in embodied carbon through blended slag cement (Submittal #SUB-2024-055).
-
-Key Recommendation:
-Incorporate the recent concrete compressive strength test metrics into Section 3 to corroborate structural longevity with environmental durability objectives.`;
-        citations = [{ label: 'Submittal #SUB-2024-055', ref: 'SUB-2024-055' }];
-        retrieval = [
+        const errorText =
+          payload?.error ||
+          'Unable to query the Civora AI engine for this project. Ensure you have selected an authorized project.';
+        setMessages((prev) => [
+          ...prev,
           {
-            title: 'Submittal #SUB-2024-055: Green Concrete Mix Design (35% GGBFS Slag Replacement)',
-            score: 0.93,
-            excerpt:
-              'Independent lab break test results confirm 28-day target strength of 42.5 MPa with a 38% reduction in embodied carbon.',
+            id: `ai-err-${Date.now()}`,
+            sender: 'ai',
+            text: `Notice: ${errorText}`,
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           },
-        ];
+        ]);
       }
-
-      const aiMsg: ChatMessage = {
-        id: `ai-${Date.now()}`,
-        sender: 'ai',
-        text: aiResponseText,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        citations,
-        retrievalResults: retrieval,
-      };
-
-      setMessages((prev) => [...prev, aiMsg]);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `ai-net-${Date.now()}`,
+          sender: 'ai',
+          text: 'Network error while contacting the Civora AI Research Engine. Please try again.',
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ]);
+    } finally {
       setIsTyping(false);
-    }, 1100);
+    }
   };
 
   const handleInsertIntoCanvas = (textToInsert: string) => {
@@ -266,7 +258,10 @@ Incorporate the recent concrete compressive strength test metrics into Section 3
             <Building className="w-3.5 h-3.5 text-slate-400" />
             <select
               value={selectedProjectId}
-              onChange={(e) => setSelectedProjectId(e.target.value)}
+              onChange={(e) => {
+                setSelectedProjectId(e.target.value);
+                setActiveThreadId(null);
+              }}
               className="text-xs font-semibold text-slate-700 bg-transparent border-none outline-none cursor-pointer"
             >
               {projects.length > 0 ? (
@@ -743,6 +738,7 @@ Incorporate the recent concrete compressive strength test metrics into Section 3
               {/* "+" New Research Thread */}
               <button
                 onClick={() => {
+                  setActiveThreadId(null);
                   setMessages([
                     {
                       id: `sys-${Date.now()}`,

@@ -17,10 +17,18 @@ import { useMarketplace } from '@/lib/services/marketplace-context';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 
 export default function KycPendingPage() {
-  const { kycDraft, switchRole } = useMarketplace();
+  const { kycDraft, signIn } = useMarketplace();
   const isVendor = kycDraft.role === 'mkt_vendor';
   const isVerified = kycDraft.status === 'verified';
   const isRejected = kycDraft.status === 'rejected';
+
+  const handleActivateSession = () => {
+    signIn(kycDraft.role, {
+      name: kycDraft.fullName,
+      email: kycDraft.email,
+      organizationName: kycDraft.organizationName,
+    });
+  };
 
   return (
     <AuthJourneyShell
@@ -166,14 +174,23 @@ export default function KycPendingPage() {
 
         {/* Status-Driven Actions */}
         {isVerified ? (
-          <Link
-            href={isVendor ? '/vendor' : '/buyer/rfqs'}
-            onClick={() => switchRole(kycDraft.role)}
-            className="w-full py-3.5 rounded-xl bg-[#001237] hover:bg-[#18243D] text-white text-sm font-bold transition-colors inline-flex items-center justify-center gap-2"
-          >
-            <span>Enter {isVendor ? 'Vendor Workbench' : 'Buyer Workspace'}</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
+          <div className="space-y-2.5">
+            <Link
+              href="/"
+              onClick={handleActivateSession}
+              className="w-full py-3.5 rounded-xl bg-[#001237] hover:bg-[#18243D] text-white text-sm font-bold transition-colors inline-flex items-center justify-center gap-2"
+            >
+              <span>Go to Marketplace Home</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link
+              href={isVendor ? '/vendor' : '/buyer/rfqs'}
+              onClick={handleActivateSession}
+              className="w-full py-3 rounded-xl border border-slate-300 text-[#001237] hover:bg-slate-50 text-xs font-bold transition-colors inline-flex items-center justify-center gap-2"
+            >
+              <span>Enter {isVendor ? 'Vendor Workbench' : 'Buyer Workspace'}</span>
+            </Link>
+          </div>
         ) : isRejected ? (
           <Link
             href="/kyc/verify"
