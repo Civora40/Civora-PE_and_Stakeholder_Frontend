@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
+  <rect width="640" height="400" fill="#EEF2F7"/>
+  <path d="M0 320H640" stroke="#D7E0EC" stroke-width="2"/>
+  <!-- Wooden Pallet -->
+  <rect x="130" y="294" width="380" height="22" rx="4" fill="#9A7B56"/>
+  <rect x="155" y="316" width="36" height="16" fill="#7D6242"/>
+  <rect x="302" y="316" width="36" height="16" fill="#7D6242"/>
+  <rect x="449" y="316" width="36" height="16" fill="#7D6242"/>
+  <!-- Stacked Rapid-Setting Cement Sacks -->
+  <rect x="155" y="236" width="160" height="58" rx="12" fill="#D8F2F0" stroke="#001237" stroke-width="3"/>
+  <rect x="325" y="236" width="160" height="58" rx="12" fill="#FFFFFF" stroke="#001237" stroke-width="3"/>
+  <rect x="175" y="178" width="160" height="58" rx="12" fill="#FFFFFF" stroke="#001237" stroke-width="3"/>
+  <rect x="305" y="178" width="160" height="58" rx="12" fill="#D8F2F0" stroke="#001237" stroke-width="3"/>
+  <rect x="235" y="120" width="170" height="58" rx="12" fill="#001237"/>
+  <rect x="255" y="138" width="130" height="22" rx="4" fill="#4FAAA7"/>
+  <text x="320" y="153" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="800" fill="#001237">32.5R • 50 KG</text>
+  <text x="235" y="270" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#001237">RAPID-SET</text>
+  <text x="405" y="270" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#001237">NIS 444-1</text>
+</svg>
