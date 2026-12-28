@@ -34,8 +34,8 @@ export function PublicHeroFrame({
   children,
 }: PublicHeroFrameProps) {
   return (
-    <section className="p-2 sm:p-3.5 bg-[#F6F8FB]">
-      <div className="relative rounded-[22px] sm:rounded-[28px] overflow-hidden bg-[#001237] min-h-[540px] lg:min-h-[620px] flex flex-col justify-between text-white">
+    <section className="p-0 sm:p-3.5 bg-[#F6F8FB]">
+      <div className="relative rounded-none sm:rounded-[28px] overflow-hidden bg-[#001237] min-h-[540px] lg:min-h-[620px] flex flex-col justify-between text-white">
         <Image
           src={imageSrc}
           alt={imageAlt}

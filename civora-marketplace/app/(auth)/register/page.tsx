@@ -47,7 +47,10 @@ function RegisterInner() {
       return;
     }
 
-    signIn(role);
+    signIn(role, {
+      name: fullName.trim(),
+      email: email.trim(),
+    });
     updateKycDraft({
       role,
       phone: `+234 ${phone.trim()}`,

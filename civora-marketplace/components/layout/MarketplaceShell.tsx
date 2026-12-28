@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
@@ -18,6 +18,10 @@ import {
   MapPin,
   Plus,
   LogOut,
+  ChevronDown,
+  LogIn,
+  UserPlus,
+  LayoutDashboard,
 } from 'lucide-react';
 import { MarketplaceBrand } from '@/components/brand/MarketplaceBrand';
 import { DeliveryAddressPicker } from '@/components/ui/DeliveryAddressPicker';
@@ -75,6 +79,17 @@ function isAuthRoute(pathname: string): boolean {
   );
 }
 
+function getUserInitials(name: string): string {
+  const words = name
+    .replace(/^(engr|dr|mr|mrs|ms|arc)\.?\s+/i, '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length === 0) return 'CV';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return `${words[0][0]}${words[words.length - 1][0]}`.toUpperCase();
+}
+
 const FRAMED_HERO_ROUTES = new Set([
   '/',
   '/shop',
@@ -99,6 +114,8 @@ export function MarketplaceShell({ children }: { children: React.ReactNode }) {
     protectedHref,
   } = useMarketplace();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [authMenuOpen, setAuthMenuOpen] = useState(false);
+  const authMenuRef = useRef<HTMLDivElement>(null);
 
   const inWorkspace = isWorkspaceRoute(pathname);
   const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
@@ -149,6 +166,24 @@ export function MarketplaceShell({ children }: { children: React.ReactNode }) {
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [mobileOpen]);
+
+  useEffect(() => {
+    if (!authMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAuthMenuOpen(false);
+    };
+    const onPointerDown = (e: MouseEvent) => {
+      if (authMenuRef.current && !authMenuRef.current.contains(e.target as Node)) {
+        setAuthMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onPointerDown);
+    };
+  }, [authMenuOpen]);
 
   const workspaceNavItems =
     currentRole === 'mkt_vendor'
@@ -263,8 +298,8 @@ export function MarketplaceShell({ children }: { children: React.ReactNode }) {
         <header
           className={`${
             isLandingHome
-              ? 'fixed top-6 inset-x-0 z-50 px-5 sm:px-8 pointer-events-none'
-              : 'sticky top-4 z-50 px-4 sm:px-6 pt-4 pointer-events-none'
+              ? 'fixed top-3 sm:top-6 inset-x-0 z-50 px-3 sm:px-8 pointer-events-none'
+              : 'sticky top-3 sm:top-4 z-50 px-3 sm:px-6 pt-3 sm:pt-4 pointer-events-none'
           }`}
         >
           <div className="pointer-events-auto max-w-[1200px] mx-auto rounded-2xl bg-[#001237]/88 backdrop-blur-md border border-white/15 shadow-lg px-4 sm:px-5 h-16 flex items-center justify-between gap-6">
@@ -288,10 +323,10 @@ export function MarketplaceShell({ children }: { children: React.ReactNode }) {
               </span>
             </Link>
 
-            {/* Right Group (Exact Ferrovant Positioning: Nav Links right-aligned beside CTA) */}
-            <div className="hidden lg:flex items-center gap-6 shrink-0">
+            {/* Right Group (Exact Ferrovant Positioning: Nav Links + Visible Auth & RFQ Dropdown) */}
+            <div className="hidden lg:flex items-center gap-5 shrink-0">
               <nav
-                className="flex items-center gap-6"
+                className="flex items-center gap-5"
                 aria-label="Primary marketplace navigation"
               >
                 {PUBLIC_NAV.map((item) => {
@@ -310,58 +345,228 @@ export function MarketplaceShell({ children }: { children: React.ReactNode }) {
                     </Link>
                   );
                 })}
-                {isAuthenticated ? (
-                  <>
-                    <Link
-                      href={currentRole === 'mkt_vendor' ? '/vendor' : '/buyer/rfqs'}
-                      className="text-[13px] font-semibold text-[#D8F2F0] hover:text-white transition-colors whitespace-nowrap"
-                    >
-                      {currentRole === 'mkt_vendor' ? 'Vendor Portal' : 'My requests'}
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        signOut();
-                        router.push('/');
-                      }}
-                      className="text-[13px] font-medium text-white/75 hover:text-white transition-colors whitespace-nowrap"
-                    >
-                      Sign out
-                    </button>
-                  </>
-                ) : (
-                  <Link
-                    href="/login"
-                    className="text-[13px] font-medium text-white/85 hover:text-white transition-colors whitespace-nowrap"
-                  >
-                    Sign in
-                  </Link>
-                )}
               </nav>
 
-              <Link
-                href={protectedHref('/buyer/rfqs/new', 'buyer')}
-                className="inline-flex items-center gap-3 pl-4 pr-1.5 py-1.5 rounded-xl bg-white text-[#001237] text-[13px] font-bold hover:bg-[#D8F2F0] transition-colors group shrink-0"
-              >
-                <span>Create RFQ</span>
-                <span className="w-8 h-8 rounded-lg bg-[#001237] text-white flex items-center justify-center transition-transform group-hover:rotate-90">
-                  <Plus className="w-4 h-4" aria-hidden="true" />
-                </span>
-              </Link>
+              <div className="h-5 w-px bg-white/15" aria-hidden="true" />
+
+              {/* High-Visibility Auth & Create RFQ Dropdown */}
+              <div className="relative" ref={authMenuRef}>
+                {isAuthenticated ? (
+                  <button
+                    type="button"
+                    onClick={() => setAuthMenuOpen((v) => !v)}
+                    aria-expanded={authMenuOpen}
+                    aria-haspopup="menu"
+                    aria-controls="public-auth-rfq-menu"
+                    className="inline-flex items-center gap-2.5 pl-1.5 pr-2.5 py-1.5 rounded-xl bg-white text-[#001237] text-[13px] font-bold hover:bg-[#D8F2F0] transition-colors shrink-0 shadow-xs"
+                  >
+                    <span className="relative w-8 h-8 rounded-lg bg-[#001237] text-[#D8F2F0] text-[11px] font-extrabold flex items-center justify-center shrink-0">
+                      {getUserInitials(currentUser.name)}
+                      <span
+                        className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white ${
+                          isPendingKyc ? 'bg-amber-400' : 'bg-emerald-500'
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </span>
+                    <span className="max-w-[140px] truncate">{currentUser.name}</span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-[#001237]/70 transition-transform duration-200 shrink-0 ${
+                        authMenuOpen ? 'rotate-180' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setAuthMenuOpen((v) => !v)}
+                    aria-expanded={authMenuOpen}
+                    aria-haspopup="menu"
+                    aria-controls="public-auth-rfq-menu"
+                    className="inline-flex items-center gap-3 pl-4 pr-1.5 py-1.5 rounded-xl bg-white text-[#001237] text-[13px] font-bold hover:bg-[#D8F2F0] transition-colors shrink-0 shadow-xs"
+                  >
+                    <span>Sign in / RFQ</span>
+                    <span className="w-8 h-8 rounded-lg bg-[#001237] text-[#D8F2F0] flex items-center justify-center transition-transform">
+                      <ChevronDown
+                        className={`w-4 h-4 transition-transform duration-200 ${
+                          authMenuOpen ? 'rotate-180' : ''
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </span>
+                  </button>
+                )}
+
+                {authMenuOpen && (
+                  <div
+                    id="public-auth-rfq-menu"
+                    role="menu"
+                    aria-label="Account and procurement actions"
+                    className="absolute right-0 mt-3 w-72 rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden text-[#001237] z-50"
+                  >
+                    {isAuthenticated ? (
+                      <>
+                        <div className="px-4 py-3 bg-[#F6F8FB] border-b border-slate-100 flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-[#001237] truncate">
+                              {currentUser.name}
+                            </p>
+                            <p className="text-[11px] text-slate-500 truncate">
+                              {currentUser.vendorCode
+                                ? `${currentUser.vendorCode} • Vendor`
+                                : currentUser.organizationName}
+                            </p>
+                          </div>
+                          {isPendingKyc && (
+                            <Link
+                              href="/kyc/pending"
+                              onClick={() => setAuthMenuOpen(false)}
+                              className="shrink-0 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 text-[10px] font-bold hover:bg-amber-200"
+                            >
+                              KYC Pending
+                            </Link>
+                          )}
+                        </div>
+
+                        <div className="p-2 space-y-1">
+                          <Link
+                            role="menuitem"
+                            href={currentRole === 'mkt_vendor' ? '/vendor' : '/buyer/rfqs'}
+                            onClick={() => setAuthMenuOpen(false)}
+                            className="flex items-start gap-3 px-3 py-2.5 rounded-xl hover:bg-[#F6F8FB] transition-colors"
+                          >
+                            <span className="w-8 h-8 rounded-lg bg-[#D8F2F0] text-[#001237] flex items-center justify-center shrink-0 mt-0.5">
+                              <LayoutDashboard className="w-4 h-4" aria-hidden="true" />
+                            </span>
+                            <div>
+                              <p className="text-[13px] font-bold text-[#001237]">
+                                {currentRole === 'mkt_vendor' ? 'Vendor Portal' : 'Buyer Dashboard'}
+                              </p>
+                              <p className="text-[11px] text-slate-500">
+                                {currentRole === 'mkt_vendor'
+                                  ? 'Manage inventory and RFQ quotes'
+                                  : 'View RFQs, orders & site addresses'}
+                              </p>
+                            </div>
+                          </Link>
+
+                          <Link
+                            role="menuitem"
+                            href={protectedHref('/buyer/rfqs/new', 'buyer')}
+                            onClick={() => setAuthMenuOpen(false)}
+                            className="flex items-start gap-3 px-3 py-2.5 rounded-xl bg-[#001237] text-white hover:bg-[#18243D] transition-colors"
+                          >
+                            <span className="w-8 h-8 rounded-lg bg-[#4FAAA7] text-[#001237] flex items-center justify-center shrink-0 mt-0.5">
+                              <Plus className="w-4 h-4" aria-hidden="true" />
+                            </span>
+                            <div>
+                              <p className="text-[13px] font-bold">Create RFQ</p>
+                              <p className="text-[11px] text-white/75">
+                                Request supplier quotes for your site
+                              </p>
+                            </div>
+                          </Link>
+                        </div>
+
+                        <div className="p-2 border-t border-slate-100">
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setAuthMenuOpen(false);
+                              signOut();
+                              router.push('/');
+                            }}
+                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-[#001237] transition-colors"
+                          >
+                            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Sign out</span>
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="p-2 space-y-1">
+                          <Link
+                            role="menuitem"
+                            href="/login"
+                            onClick={() => setAuthMenuOpen(false)}
+                            className="flex items-start gap-3 px-3 py-2.5 rounded-xl hover:bg-[#F6F8FB] transition-colors"
+                          >
+                            <span className="w-8 h-8 rounded-lg bg-[#D8F2F0] text-[#001237] flex items-center justify-center shrink-0 mt-0.5">
+                              <LogIn className="w-4 h-4" aria-hidden="true" />
+                            </span>
+                            <div>
+                              <p className="text-[13px] font-bold text-[#001237]">Sign In</p>
+                              <p className="text-[11px] text-slate-500">
+                                Buyer &amp; Vendor marketplace login
+                              </p>
+                            </div>
+                          </Link>
+
+                          <Link
+                            role="menuitem"
+                            href="/register?role=buyer"
+                            onClick={() => setAuthMenuOpen(false)}
+                            className="flex items-start gap-3 px-3 py-2.5 rounded-xl hover:bg-[#F6F8FB] transition-colors"
+                          >
+                            <span className="w-8 h-8 rounded-lg bg-[#EEF2F7] text-[#001237] flex items-center justify-center shrink-0 mt-0.5">
+                              <UserPlus className="w-4 h-4" aria-hidden="true" />
+                            </span>
+                            <div>
+                              <p className="text-[13px] font-bold text-[#001237]">Create Account</p>
+                              <p className="text-[11px] text-slate-500">
+                                Register as a Buyer &amp; complete KYC
+                              </p>
+                            </div>
+                          </Link>
+
+                          <Link
+                            role="menuitem"
+                            href="/register?role=vendor"
+                            onClick={() => setAuthMenuOpen(false)}
+                            className="flex items-start gap-3 px-3 py-2.5 rounded-xl hover:bg-[#F6F8FB] transition-colors"
+                          >
+                            <span className="w-8 h-8 rounded-lg bg-[#EEF2F7] text-[#001237] flex items-center justify-center shrink-0 mt-0.5">
+                              <Store className="w-4 h-4" aria-hidden="true" />
+                            </span>
+                            <div>
+                              <p className="text-[13px] font-bold text-[#001237]">Become a Vendor</p>
+                              <p className="text-[11px] text-slate-500">
+                                Supplier onboarding &amp; KYC verification
+                              </p>
+                            </div>
+                          </Link>
+                        </div>
+
+                        <div className="p-2 border-t border-slate-100 bg-[#F6F8FB]/70">
+                          <Link
+                            role="menuitem"
+                            href={protectedHref('/buyer/rfqs/new', 'buyer')}
+                            onClick={() => setAuthMenuOpen(false)}
+                            className="flex items-start gap-3 px-3 py-2.5 rounded-xl bg-[#001237] text-white hover:bg-[#18243D] transition-colors"
+                          >
+                            <span className="w-8 h-8 rounded-lg bg-[#4FAAA7] text-[#001237] flex items-center justify-center shrink-0 mt-0.5">
+                              <Plus className="w-4 h-4" aria-hidden="true" />
+                            </span>
+                            <div>
+                              <p className="text-[13px] font-bold">Create RFQ</p>
+                              <p className="text-[11px] text-white/75">
+                                Request supplier quotes for your site
+                              </p>
+                            </div>
+                          </Link>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
 
-            {/* Mobile & Tablet (< lg) Compact CTA + Hamburger */}
-            <div className="flex lg:hidden items-center gap-2">
-              <Link
-                href={protectedHref('/buyer/rfqs/new', 'buyer')}
-                className="inline-flex items-center gap-2 pl-3 sm:pl-3.5 pr-1.5 py-1.5 rounded-xl bg-white text-[#001237] text-xs font-bold min-h-[40px]"
-              >
-                <span className="sm:hidden">RFQ</span>
-                <span className="hidden sm:inline">Create RFQ</span>
-                <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-md bg-[#001237] text-white flex items-center justify-center">
-                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                </span>
-              </Link>
+            {/* Mobile & Tablet (< lg): Clean bar with only logo (left) and menu toggle (right) */}
+            <div className="flex lg:hidden items-center">
               <button
                 type="button"
                 onClick={() => setMobileOpen((v) => !v)}
@@ -378,7 +583,7 @@ export function MarketplaceShell({ children }: { children: React.ReactNode }) {
           {/* Mobile & Tablet Drawer */}
           {mobileOpen && (
             <div
-              className="pointer-events-auto lg:hidden fixed inset-0 top-[88px] z-50 bg-slate-950/55 px-3 sm:px-6 overflow-y-auto pb-6"
+              className="pointer-events-auto lg:hidden fixed inset-0 top-[80px] sm:top-[96px] z-50 bg-slate-950/55 px-3 sm:px-6 overflow-y-auto pb-6"
               onClick={(e) => {
                 if (e.target === e.currentTarget) setMobileOpen(false);
               }}
@@ -398,21 +603,89 @@ export function MarketplaceShell({ children }: { children: React.ReactNode }) {
                     {item.label}
                   </Link>
                 ))}
-                <div className="pt-3 mt-2 border-t border-white/10 grid grid-cols-2 gap-2.5">
-                  <Link
-                    href={isAuthenticated ? (currentRole === 'mkt_vendor' ? '/vendor' : '/buyer/rfqs') : '/login'}
-                    onClick={() => setMobileOpen(false)}
-                    className="text-center px-3 py-2.5 rounded-xl text-sm font-semibold border border-white/20 text-white min-h-[44px] flex items-center justify-center"
-                  >
-                    {isAuthenticated ? 'Dashboard' : 'Sign in'}
-                  </Link>
-                  <Link
-                    href={protectedHref('/buyer/rfqs/new', 'buyer')}
-                    onClick={() => setMobileOpen(false)}
-                    className="text-center px-3 py-2.5 rounded-xl text-sm font-bold bg-[#4FAAA7] text-[#001237] min-h-[44px] flex items-center justify-center"
-                  >
-                    Create RFQ
-                  </Link>
+                <div className="pt-3 mt-2 border-t border-white/10 space-y-2.5">
+                  {isAuthenticated ? (
+                    <>
+                      <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white/8 border border-white/10">
+                        <span className="w-9 h-9 rounded-lg bg-[#4FAAA7] text-[#001237] text-xs font-extrabold flex items-center justify-center shrink-0">
+                          {getUserInitials(currentUser.name)}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-bold text-white truncate">
+                            {currentUser.name}
+                          </p>
+                          <p className="text-[11px] text-white/65 truncate">
+                            {currentUser.vendorCode
+                              ? `${currentUser.vendorCode} • Vendor`
+                              : currentUser.organizationName}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <Link
+                          href={currentRole === 'mkt_vendor' ? '/vendor' : '/buyer/rfqs'}
+                          onClick={() => setMobileOpen(false)}
+                          className="text-center px-3 py-2.5 rounded-xl text-sm font-semibold border border-[#4FAAA7]/50 bg-[#4FAAA7]/15 text-[#D8F2F0] min-h-[44px] flex items-center justify-center"
+                        >
+                          {currentRole === 'mkt_vendor' ? 'Vendor Portal' : 'Dashboard'}
+                        </Link>
+                        <Link
+                          href={protectedHref('/buyer/rfqs/new', 'buyer')}
+                          onClick={() => setMobileOpen(false)}
+                          className="text-center px-3 py-2.5 rounded-xl text-sm font-bold bg-[#4FAAA7] text-[#001237] min-h-[44px] flex items-center justify-center"
+                        >
+                          Create RFQ
+                        </Link>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileOpen(false);
+                          signOut();
+                          router.push('/');
+                        }}
+                        className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold text-white/80 hover:bg-white/10 min-h-[44px]"
+                      >
+                        <LogOut className="w-4 h-4" aria-hidden="true" />
+                        <span>Sign out</span>
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <Link
+                          href="/login"
+                          onClick={() => setMobileOpen(false)}
+                          className="text-center px-3 py-2.5 rounded-xl text-sm font-semibold border border-[#4FAAA7]/60 bg-[#4FAAA7]/15 text-[#D8F2F0] min-h-[44px] flex items-center justify-center"
+                        >
+                          Sign In
+                        </Link>
+                        <Link
+                          href="/register?role=buyer"
+                          onClick={() => setMobileOpen(false)}
+                          className="text-center px-3 py-2.5 rounded-xl text-sm font-semibold border border-white/20 text-white min-h-[44px] flex items-center justify-center"
+                        >
+                          Create Account
+                        </Link>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <Link
+                          href="/register?role=vendor"
+                          onClick={() => setMobileOpen(false)}
+                          className="text-center px-3 py-2.5 rounded-xl text-sm font-semibold bg-white/10 text-white min-h-[44px] flex items-center justify-center"
+                        >
+                          Become a Vendor
+                        </Link>
+                        <Link
+                          href={protectedHref('/buyer/rfqs/new', 'buyer')}
+                          onClick={() => setMobileOpen(false)}
+                          className="text-center px-3 py-2.5 rounded-xl text-sm font-bold bg-[#4FAAA7] text-[#001237] min-h-[44px] flex items-center justify-center"
+                        >
+                          Create RFQ
+                        </Link>
+                      </div>
+                    </>
+                  )}
                 </div>
               </nav>
             </div>

@@ -78,9 +78,12 @@ export function ReportingStudioCMSReportEditor({
   // AI Assistant states
   const [aiLoading, setAiLoading] = useState(false);
   const [aiSuggestion, setAiSuggestion] = useState<{
+    jobId?: string;
     sectionId: string;
     text: string;
     actionType: string;
+    citations?: Array<{ label: string; ref: string }>;
+    disclaimer?: string;
   } | null>(null);
 
   const activeSection = useMemo(() => {
@@ -227,34 +230,54 @@ export function ReportingStudioCMSReportEditor({
     setSaveStatus('saved');
   };
 
-  // AI drafting actions (grounded simulation)
-  const handleAIDraftSection = (actionType: string) => {
+  // AI drafting actions (Phase 9 grounded backend API)
+  const handleAIDraftSection = async (actionType: string) => {
     if (!activeSection) return;
     setAiLoading(true);
 
-    setTimeout(() => {
-      setAiLoading(false);
-      let draftText = '';
-
-      if (actionType === 'draft') {
-        draftText = `Physical progress for ${activeSection.title} in the ${report.projectName} asset proceeded in accordance with approved drawings. Inspection verified rebar layout against BS 8110 standards. Concrete pour ticket signed off with accredited testing lab cube crush certification.`;
-      } else if (actionType === 'summarize') {
-        draftText = `Summary of verified field submittals: 14 pour tickets processed with zero structural NCRs. Average 7-day compressive break verified at 28.4 MPa exceeding the 70% threshold.`;
-      } else if (actionType === 'clarity') {
-        draftText = activeSection.content
-          ? `${activeSection.content} All elements comply with statutory LASBCA building control provisions.`
-          : 'Refined engineering narrative ready for review.';
+    try {
+      const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const response = await fetch(`/api/ai/reports/${report.id}/assist`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sectionId: uuidPattern.test(activeSection.id) ? activeSection.id : null,
+          sectionTitle: activeSection.title,
+          existingContent: activeSection.content || '',
+          actionType,
+        }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (response.ok && payload?.success && payload?.data?.suggestedMarkdown) {
+        setAiSuggestion({
+          jobId: payload.data.jobId,
+          sectionId: activeSection.id,
+          text: payload.data.suggestedMarkdown,
+          actionType,
+          citations: payload.data.citations || [],
+          disclaimer: payload.data.disclaimer,
+        });
+      } else {
+        setAiSuggestion({
+          sectionId: activeSection.id,
+          text:
+            payload?.error ||
+            `Grounded AI assistance could not be generated for "${activeSection.title}". Please verify your report is saved and in draft status.`,
+          actionType,
+        });
       }
-
+    } catch {
       setAiSuggestion({
         sectionId: activeSection.id,
-        text: draftText,
+        text: `Network error contacting Civora AI Report Copilot for "${activeSection.title}". Please try again.`,
         actionType,
       });
-    }, 700);
+    } finally {
+      setAiLoading(false);
+    }
   };
 
-  const handleApplyAISuggestion = (mode: 'replace' | 'append') => {
+  const handleApplyAISuggestion = async (mode: 'replace' | 'append') => {
     if (!aiSuggestion || !activeSection) return;
 
     const newContent =
@@ -263,6 +286,17 @@ export function ReportingStudioCMSReportEditor({
         : `${activeSection.content}\n\n${aiSuggestion.text}`.trim();
 
     handleSectionContentChange(newContent);
+
+    if (aiSuggestion.jobId) {
+      fetch(`/api/ai/jobs/${aiSuggestion.jobId}/accept`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode, editedContent: aiSuggestion.text }),
+      }).catch(() => {
+        // Non-blocking audit acceptance notification
+      });
+    }
+
     setAiSuggestion(null);
   };
 
