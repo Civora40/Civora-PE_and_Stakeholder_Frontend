@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
+  <rect width="640" height="400" fill="#EEF2F7"/>
+  <!-- Granite Stockpile Silhouette -->
+  <path d="M90 310L235 145L330 190L420 128L550 310H90Z" fill="#64748B" stroke="#001237" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M165 310L295 168L455 310H165Z" fill="#475569" stroke="#001237" stroke-width="3" stroke-linejoin="round"/>
+  <!-- Angular 20mm Granite Facets -->
+  <polygon points="240,265 268,242 292,262 272,286" fill="#CBD5E1" stroke="#001237" stroke-width="2.5"/>
+  <polygon points="318,244 352,226 372,254 340,272" fill="#94A3B8" stroke="#001237" stroke-width="2.5"/>
+  <polygon points="382,276 416,258 438,284 402,296" fill="#CBD5E1" stroke="#001237" stroke-width="2.5"/>
+  <polygon points="180,278 212,262 226,288 194,296" fill="#94A3B8" stroke="#001237" stroke-width="2.5"/>
+  <rect x="220" y="62" width="200" height="36" rx="10" fill="#001237"/>
+  <text x="320" y="85" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="800" fill="#D8F2F0">20 MM WASHED GRANITE</text>
+</svg>

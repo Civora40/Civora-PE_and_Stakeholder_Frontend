@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
+  <rect width="640" height="400" fill="#EEF2F7"/>
+  <ellipse cx="320" cy="316" rx="185" ry="22" fill="#D7E0EC"/>
+  <!-- 5kg Pail (Back Right) -->
+  <path d="M335 128H475L462 296C461 305 453 312 444 312H366C357 312 349 305 348 296L335 128Z" fill="#FFFFFF" stroke="#001237" stroke-width="4"/>
+  <rect x="326" y="112" width="158" height="22" rx="6" fill="#001237"/>
+  <rect x="352" y="176" width="106" height="68" rx="8" fill="#D8F2F0"/>
+  <text x="405" y="206" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="800" fill="#001237">5 KG</text>
+  <text x="405" y="226" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#18243D">ADMIXTURE</text>
+  <!-- 2kg Custom Tub (Front Left) -->
+  <path d="M175 186H315L304 302C303 310 296 316 288 316H202C194 316 187 310 186 302L175 186Z" fill="#001237"/>
+  <rect x="168" y="168" width="154" height="22" rx="6" fill="#4FAAA7" stroke="#001237" stroke-width="3"/>
+  <rect x="194" y="218" width="102" height="58" rx="8" fill="#FFFFFF"/>
+  <text x="245" y="245" text-anchor="middle" font-family="system-ui, sans-serif" font-size="17" font-weight="800" fill="#001237">2 KG</text>
+  <text x="245" y="263" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#4FAAA7">WATERPROOF</text>
+</svg>

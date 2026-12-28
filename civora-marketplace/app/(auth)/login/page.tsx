@@ -1,0 +1,180 @@
+'use client';
+
+import React, { Suspense, useState } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Eye, EyeOff, Building2, Store, ShieldCheck, AlertCircle, Lock } from 'lucide-react';
+import { AuthJourneyShell } from '@/components/auth/AuthJourneyShell';
+import { useMarketplace } from '@/lib/services/marketplace-context';
+import { sanitizeRedirectPath } from '@/lib/auth/redirects';
+
+function LoginInner() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialRole = searchParams.get('role') === 'vendor' ? 'mkt_vendor' : 'mkt_buyer';
+  const rawRedirect = searchParams.get('redirect');
+
+  const { signIn } = useMarketplace();
+  const [role, setRole] = useState<'mkt_buyer' | 'mkt_vendor'>(initialRole);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleRoleToggle = (next: 'mkt_buyer' | 'mkt_vendor') => {
+    setRole(next);
+  };
+
+  const handleSignIn = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (!email.trim()) {
+      setError('Enter your registered email address.');
+      return;
+    }
+    signIn(role);
+    const defaultTarget = role === 'mkt_vendor' ? '/vendor' : '/buyer/rfqs';
+    router.push(sanitizeRedirectPath(rawRedirect, defaultTarget));
+  };
+
+  return (
+    <AuthJourneyShell
+      currentStep={1}
+      role={role}
+      pillText="Civora Marketplace Access"
+      headline="Welcome Back"
+      subtitle="Sign in to manage RFQs, delivery tracking, or your verified supplier storefront. New accounts complete 3-step KYC onboarding."
+    >
+      <div className="max-w-md w-full mx-auto space-y-6">
+        <div className="text-center space-y-3">
+          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#001237]">
+            Sign In
+          </h2>
+
+          <div
+            className="inline-grid grid-cols-2 w-full bg-[#F6F8FB] p-1 rounded-xl border border-slate-200"
+            role="tablist"
+            aria-label="Sign in role"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={role === 'mkt_buyer'}
+              onClick={() => handleRoleToggle('mkt_buyer')}
+              className={`inline-flex items-center justify-center gap-2 py-2.5 rounded-lg text-xs font-bold transition-all ${
+                role === 'mkt_buyer'
+                  ? 'bg-[#001237] text-white shadow-xs'
+                  : 'text-slate-600 hover:text-[#001237]'
+              }`}
+            >
+              <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Buyer Sign In</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={role === 'mkt_vendor'}
+              onClick={() => handleRoleToggle('mkt_vendor')}
+              className={`inline-flex items-center justify-center gap-2 py-2.5 rounded-lg text-xs font-bold transition-all ${
+                role === 'mkt_vendor'
+                  ? 'bg-[#001237] text-white shadow-xs'
+                  : 'text-slate-600 hover:text-[#001237]'
+              }`}
+            >
+              <Store className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Vendor Sign In</span>
+            </button>
+          </div>
+        </div>
+
+        {rawRedirect && (
+          <div className="flex items-start gap-2.5 bg-[#D8F2F0]/60 border border-[#4FAAA7] text-[#001237] rounded-xl px-3.5 py-2.5 text-xs">
+            <Lock className="w-4 h-4 text-[#001237] shrink-0 mt-0.5" aria-hidden="true" />
+            <span>
+              <strong>Sign in required:</strong> Authenticate as a{' '}
+              {role === 'mkt_vendor' ? 'Vendor' : 'Buyer'} to continue to your requested procurement action.
+            </span>
+          </div>
+        )}
+
+        {error && (
+          <div role="alert" className="flex items-start gap-2 bg-rose-50 border border-rose-200 text-rose-900 rounded-xl px-3.5 py-2.5 text-xs font-medium">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSignIn} className="space-y-4" noValidate>
+          <div>
+            <label htmlFor="login-email" className="block text-xs font-semibold text-[#001237] mb-1.5">
+              Work Email
+            </label>
+            <input
+              id="login-email"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Enter your email address"
+              className="w-full px-3.5 py-3 text-sm bg-[#F6F8FB] border border-slate-200/80 rounded-xl text-[#001237] placeholder:text-slate-400 focus:bg-white focus:outline-none focus-visible:outline-none focus:ring-0"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="login-password" className="block text-xs font-semibold text-[#001237] mb-1.5">
+              Password
+            </label>
+            <div className="relative flex items-center">
+              <input
+                id="login-password"
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
+                className="w-full pl-3.5 pr-10 py-3 text-sm bg-[#F6F8FB] border border-slate-200/80 rounded-xl text-[#001237] placeholder:text-slate-400 focus:bg-white focus:outline-none focus-visible:outline-none focus:ring-0"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-3 text-slate-400 hover:text-[#001237]"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            className="w-full py-3.5 rounded-xl bg-[#001237] hover:bg-[#18243D] text-white text-sm font-bold transition-colors shadow-sm"
+          >
+            Continue to {role === 'mkt_vendor' ? 'Vendor Workbench' : 'Buyer Workspace'}
+          </button>
+
+          <div className="flex items-center justify-between text-xs pt-1">
+            <span className="text-slate-600">
+              New to Civora?{' '}
+              <Link
+                href={role === 'mkt_vendor' ? '/register?role=vendor' : '/register'}
+                className="font-bold text-[#001237] underline decoration-[#4FAAA7] underline-offset-4 hover:text-[#4FAAA7]"
+              >
+                Create account
+              </Link>
+            </span>
+            <Link href="/kyc/verify" className="font-semibold text-[#001237] hover:text-[#4FAAA7] inline-flex items-center gap-1">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#4FAAA7]" /> Resume KYC
+            </Link>
+          </div>
+        </form>
+      </div>
+    </AuthJourneyShell>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#0D1321]" />}>
+      <LoginInner />
+    </Suspense>
+  );
+}

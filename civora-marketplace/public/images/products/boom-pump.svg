@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
+  <rect width="640" height="400" fill="#EEF2F7"/>
+  <path d="M60 318H580" stroke="#94A3B8" stroke-width="3" stroke-linecap="round"/>
+  <!-- Articulated Concrete Boom Arm -->
+  <path d="M235 235L350 96L505 162L525 268" stroke="#4FAAA7" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M235 235L350 96L505 162" stroke="#001237" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Truck Chassis -->
+  <rect x="135" y="232" width="215" height="54" rx="10" fill="#001237"/>
+  <path d="M135 242H195V286H135V242Z" fill="#18243D"/>
+  <rect x="148" y="250" width="34" height="20" rx="4" fill="#D8F2F0"/>
+  <!-- Wheels -->
+  <circle cx="176" cy="296" r="22" fill="#001237" stroke="#FFFFFF" stroke-width="4"/>
+  <circle cx="298" cy="296" r="22" fill="#001237" stroke="#FFFFFF" stroke-width="4"/>
+  <circle cx="342" cy="296" r="22" fill="#001237" stroke="#FFFFFF" stroke-width="4"/>
+  <rect x="90" y="64" width="188" height="36" rx="10" fill="#001237"/>
+  <text x="184" y="87" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="800" fill="#D8F2F0">36M BOOM PUMP HIRE</text>
+</svg>
