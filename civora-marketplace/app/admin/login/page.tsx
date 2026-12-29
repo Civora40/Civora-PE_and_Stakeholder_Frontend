@@ -12,8 +12,10 @@ import {
   AlertCircle,
   ArrowLeft,
   CheckCircle2,
+  Loader2,
 } from 'lucide-react';
 import { useMarketplace } from '@/lib/services/marketplace-context';
+import { AuthSubmitOverlay } from '@/components/auth/AuthLoadingOverlay';
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -23,9 +25,11 @@ export default function AdminLoginPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setError(null);
 
     if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
@@ -37,7 +41,9 @@ export default function AdminLoginPage() {
       return;
     }
 
+    setIsSubmitting(true);
     signInAdmin(email.trim());
+    await new Promise((resolve) => setTimeout(resolve, 650));
     router.push('/admin');
   };
 
@@ -203,13 +209,26 @@ export default function AdminLoginPage() {
 
             <button
               type="submit"
-              className="w-full py-3.5 rounded-xl bg-[#001237] hover:bg-[#18243D] text-white text-sm font-bold transition-colors shadow-sm"
+              disabled={isSubmitting}
+              className="w-full py-3.5 rounded-xl bg-[#001237] hover:bg-[#18243D] disabled:opacity-75 text-white text-sm font-bold transition-colors shadow-sm inline-flex items-center justify-center gap-2"
             >
-              Sign In to Admin Dashboard
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin text-[#4FAAA7]" aria-hidden="true" />
+                  <span>Verifying credentials...</span>
+                </>
+              ) : (
+                'Sign In to Admin Dashboard'
+              )}
             </button>
           </form>
         </div>
       </div>
+      <AuthSubmitOverlay
+        open={isSubmitting}
+        title="Authenticating Administrator..."
+        subtitle="Verifying clearance and opening the Civora Operations Console."
+      />
     </div>
   );
 }

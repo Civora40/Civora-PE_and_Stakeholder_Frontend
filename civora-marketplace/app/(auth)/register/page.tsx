@@ -3,8 +3,9 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Eye, EyeOff, Check, AlertCircle, Building2, Store } from 'lucide-react';
+import { Eye, EyeOff, Check, AlertCircle, Building2, Store, Loader2 } from 'lucide-react';
 import { AuthJourneyShell } from '@/components/auth/AuthJourneyShell';
+import { AuthLoadingScreen, AuthSubmitOverlay } from '@/components/auth/AuthLoadingOverlay';
 import { useMarketplace } from '@/lib/services/marketplace-context';
 import { detectSubdomainRole } from '@/lib/auth/subdomains';
 import {
@@ -28,6 +29,7 @@ function RegisterInner() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     const hostRole = detectSubdomainRole(window.location.hostname);
@@ -42,8 +44,9 @@ function RegisterInner() {
   const passwordStrength = evaluatePasswordStrength(password);
   const passwordsMatch = confirmPassword.length > 0 && password === confirmPassword;
 
-  const handleContinue = (e: React.FormEvent) => {
+  const handleContinue = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setError(null);
     if (!phone.trim() || !fullName.trim() || !emailValid) {
       setError('Please enter your phone number, full name, and a valid work email.');
@@ -58,6 +61,7 @@ function RegisterInner() {
       return;
     }
 
+    setIsSubmitting(true);
     signIn(activeRole, {
       name: fullName.trim(),
       email: email.trim(),
@@ -68,6 +72,7 @@ function RegisterInner() {
       fullName: fullName.trim(),
       email: email.trim(),
     });
+    await new Promise((resolve) => setTimeout(resolve, 650));
     router.push('/kyc/profile');
   };
 
@@ -269,9 +274,17 @@ function RegisterInner() {
 
           <button
             type="submit"
-            className="w-full py-3.5 rounded-xl bg-[#001237] hover:bg-[#18243D] text-white text-sm font-bold transition-colors shadow-sm"
+            disabled={isSubmitting}
+            className="w-full py-3.5 rounded-xl bg-[#001237] hover:bg-[#18243D] disabled:opacity-75 text-white text-sm font-bold transition-colors shadow-sm inline-flex items-center justify-center gap-2"
           >
-            Continue to Profile &amp; KYC
+            {isSubmitting ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin text-[#4FAAA7]" aria-hidden="true" />
+                <span>Creating account...</span>
+              </>
+            ) : (
+              'Continue to Profile & KYC'
+            )}
           </button>
 
           <p className="text-center text-xs text-slate-600">
@@ -285,13 +298,18 @@ function RegisterInner() {
           </p>
         </form>
       </div>
+      <AuthSubmitOverlay
+        open={isSubmitting}
+        title="Creating your Civora account..."
+        subtitle="Setting up your profile and preparing KYC verification."
+      />
     </AuthJourneyShell>
   );
 }
 
 export default function RegisterPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#0D1321]" />}>
+    <Suspense fallback={<AuthLoadingScreen title="Loading Registration" subtitle="Preparing onboarding workspace..." />}>
       <RegisterInner />
     </Suspense>
   );

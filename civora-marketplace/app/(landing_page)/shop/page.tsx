@@ -218,9 +218,9 @@ function ShopCatalogueInner() {
         metaRight={`[ RADIUS: ${radiusKm} KM STRAIGHT-LINE ]`}
       >
         {/* Integrated Search & Filter Bar inside Hero */}
-        <div className="bg-white rounded-2xl p-4 sm:p-5 text-[#001237] grid grid-cols-1 lg:grid-cols-12 gap-3 items-end shadow-xl">
-          <div className="lg:col-span-5">
-            <label htmlFor="shop-search" className="block text-[11px] font-mono font-bold uppercase tracking-[0.1em] text-slate-500 mb-1">
+        <div className="bg-white rounded-2xl p-4 sm:p-5 text-[#001237] grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-end shadow-xl">
+          <div className="lg:col-span-4">
+            <label htmlFor="shop-search" className="block text-[11px] font-mono font-bold uppercase tracking-[0.1em] text-slate-500 mb-1.5">
               Material, Brand or Variant
             </label>
             <div className="relative">
@@ -231,17 +231,22 @@ function ShopCatalogueInner() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Cement 50 kg, Sika 2 kg, Y16 rebar..."
-                className="w-full pl-9 pr-3 py-2.5 text-sm bg-[#F6F8FB] border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4FAAA7]"
+                className="w-full h-[44px] pl-9 pr-3 text-sm bg-[#F6F8FB] border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#4FAAA7]"
               />
             </div>
           </div>
 
-          <div className="lg:col-span-3">
-            <DeliveryAddressPicker compact />
+          <div className="lg:col-span-4 min-w-0">
+            <span className="block text-[11px] font-mono font-bold uppercase tracking-[0.1em] text-slate-500 mb-1.5">
+              Delivery Location
+            </span>
+            <div className="h-[44px] px-3 bg-[#F6F8FB] border border-slate-200 rounded-xl flex items-center min-w-0">
+              <DeliveryAddressPicker compact />
+            </div>
           </div>
 
           <div className="lg:col-span-2">
-            <label htmlFor="shop-qty" className="block text-[11px] font-mono font-bold uppercase tracking-[0.1em] text-slate-500 mb-1">
+            <label htmlFor="shop-qty" className="block text-[11px] font-mono font-bold uppercase tracking-[0.1em] text-slate-500 mb-1.5">
               Target Qty
             </label>
             <input
@@ -250,19 +255,19 @@ function ShopCatalogueInner() {
               min={1}
               value={requestedQty}
               onChange={(e) => setRequestedQty(Math.max(1, Number(e.target.value) || 1))}
-              className="w-full px-3 py-2.5 text-sm font-bold bg-[#F6F8FB] border border-slate-200 rounded-xl"
+              className="w-full h-[44px] px-3 text-sm font-bold bg-[#F6F8FB] border border-slate-200 rounded-xl focus:bg-white"
             />
           </div>
 
           <div className="lg:col-span-2">
-            <label htmlFor="shop-sort" className="block text-[11px] font-mono font-bold uppercase tracking-[0.1em] text-slate-500 mb-1">
+            <label htmlFor="shop-sort" className="block text-[11px] font-mono font-bold uppercase tracking-[0.1em] text-slate-500 mb-1.5">
               Sort By
             </label>
             <select
               id="shop-sort"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-              className="w-full px-3 py-2.5 text-xs font-bold bg-[#F6F8FB] border border-slate-200 rounded-xl"
+              className="w-full h-[44px] px-3 text-xs font-bold bg-[#F6F8FB] border border-slate-200 rounded-xl focus:bg-white"
             >
               <option value="nearest">Nearest first</option>
               <option value="cost">Lowest est. cost</option>

@@ -3,8 +3,9 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Eye, EyeOff, Building2, Store, ShieldCheck, AlertCircle, Lock } from 'lucide-react';
+import { Eye, EyeOff, Building2, Store, ShieldCheck, AlertCircle, Lock, Loader2 } from 'lucide-react';
 import { AuthJourneyShell } from '@/components/auth/AuthJourneyShell';
+import { AuthLoadingScreen, AuthSubmitOverlay } from '@/components/auth/AuthLoadingOverlay';
 import { useMarketplace } from '@/lib/services/marketplace-context';
 import { sanitizeRedirectPath } from '@/lib/auth/redirects';
 import { detectSubdomainRole } from '@/lib/auth/subdomains';
@@ -22,6 +23,7 @@ function LoginInner() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     const hostRole = detectSubdomainRole(window.location.hostname);
@@ -36,13 +38,15 @@ function LoginInner() {
     setRole(next);
   };
 
-  const handleSignIn = (e: React.FormEvent) => {
+  const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setError(null);
     if (!email.trim()) {
       setError('Enter your registered email address.');
       return;
     }
+    setIsSubmitting(true);
     const activeRole = lockedRole ?? role;
     signIn(activeRole, { email: email.trim() });
     const defaultTarget =
@@ -51,6 +55,7 @@ function LoginInner() {
         : lockedRole === 'mkt_buyer'
           ? '/buyer'
           : '/';
+    await new Promise((resolve) => setTimeout(resolve, 650));
     router.push(sanitizeRedirectPath(rawRedirect, defaultTarget));
   };
 
@@ -187,13 +192,21 @@ function LoginInner() {
 
           <button
             type="submit"
-            className="w-full py-3.5 rounded-xl bg-[#001237] hover:bg-[#18243D] text-white text-sm font-bold transition-colors shadow-sm"
+            disabled={isSubmitting}
+            className="w-full py-3.5 rounded-xl bg-[#001237] hover:bg-[#18243D] disabled:opacity-75 text-white text-sm font-bold transition-colors shadow-sm inline-flex items-center justify-center gap-2"
           >
-            {isVendorPortal
-              ? 'Sign In to Vendor Portal'
-              : isBuyerPortal
-                ? 'Sign In to Buyer Portal'
-                : 'Sign In to Civora Marketplace'}
+            {isSubmitting ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin text-[#4FAAA7]" aria-hidden="true" />
+                <span>Signing in...</span>
+              </>
+            ) : isVendorPortal ? (
+              'Sign In to Vendor Portal'
+            ) : isBuyerPortal ? (
+              'Sign In to Buyer Portal'
+            ) : (
+              'Sign In to Civora Marketplace'
+            )}
           </button>
 
           <div className="flex items-center justify-between text-xs pt-1">
@@ -212,13 +225,24 @@ function LoginInner() {
           </div>
         </form>
       </div>
+      <AuthSubmitOverlay
+        open={isSubmitting}
+        title={
+          isVendorPortal
+            ? 'Signing into Vendor Portal...'
+            : isBuyerPortal
+              ? 'Signing into Buyer Portal...'
+              : 'Signing into Civora Marketplace...'
+        }
+        subtitle="Verifying your credentials and loading your workspace."
+      />
     </AuthJourneyShell>
   );
 }
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#0D1321]" />}>
+    <Suspense fallback={<AuthLoadingScreen title="Loading Sign In" subtitle="Preparing Civora authentication..." />}>
       <LoginInner />
     </Suspense>
   );

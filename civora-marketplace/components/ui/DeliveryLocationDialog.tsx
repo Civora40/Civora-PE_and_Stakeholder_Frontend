@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import {
   MapPin,
@@ -170,7 +171,7 @@ export function DeliveryLocationDialog({
 
   const closestInRangeCount = enrichedVendors.filter((v) => v.inRange && v.deliversHere).length;
 
-  if (!open) return null;
+  if (!open || typeof document === 'undefined') return null;
 
   const handleSelectSuggestion = (place: GeocodedPlace) => {
     setPinLat(place.lat);
@@ -271,9 +272,9 @@ export function DeliveryLocationDialog({
     onClose();
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-[9999] bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby="delivery-location-dialog-title"
@@ -281,7 +282,7 @@ export function DeliveryLocationDialog({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-white rounded-2xl max-w-4xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div className="bg-white rounded-2xl max-w-4xl w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[88vh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -647,6 +648,7 @@ export function DeliveryLocationDialog({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
