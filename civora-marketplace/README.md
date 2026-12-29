@@ -1,34 +1,49 @@
 # Civora Vendor Marketplace (`civora-marketplace`)
 
-Independent Next.js App Router frontend for the **Civora Vendor Marketplace** (distinct functional, security, and commercial scope from `amijad-civora-frontend`).
+Monorepo workspace for the **Civora Vendor Marketplace** — strictly partitioned into independent `frontend/` and `backend/` applications, completely isolated from `amijad-civora-frontend` and `Civora_Backend`.
 
 ## Folder Structure
 
 ```text
 civora-marketplace/
-├── app/
-│   ├── (landing_page)/       # Public storefront: product discovery, categories, brands, vendors
-│   ├── (auth)/               # Isolated marketplace sign-in & registration
-│   ├── (buyer)/buyer/        # Buyer workspace: RFQs, orders, delivery addresses, vendor comparisons
-│   ├── (vendor)/vendor/      # Vendor workspace: catalogue, inventory, RFQs, orders, performance
-│   └── api/                  # Marketplace-only route handlers (e.g. /api/health)
-├── components/               # Brand, layout, UI primitives, buyer/, vendor/
-├── lib/                      # Isolated auth/RBAC, API client, mock-data, services, validation
-├── types/                    # Marketplace domain contracts
-├── public/                   # Self-contained Civora Marketplace static assets
-└── tests/                    # Marketplace unit, RBAC, and contract tests
+├── frontend/                 # Next.js 16 App Router storefront + Buyer, Vendor & Admin portals
+│   ├── app/                  # (landing_page), (auth), (buyer), (vendor), admin/, api/
+│   ├── components/           # Brand, layout, dashboard, auth, interactive Leaflet maps
+│   ├── lib/                  # Subdomain routing, geocoding, API adapter, marketplace context
+│   ├── proxy.ts              # Subdomain routing for civora.ng / buyer / vendor / admin
+│   ├── public/               # Self-contained Marketplace static assets
+│   ├── tests/                # Unit, RBAC, and route contract tests
+│   └── types/                # Marketplace domain contracts
+└── backend/                  # Isolated Django + DRF + PostgreSQL API (api.civora.ng, port 8001)
+    ├── config/               # Isolated settings, JWT auth, CORS, OpenAPI/Swagger, WSGI/ASGI
+    ├── apps/
+    │   ├── accounts/         # MarketplaceUser (buyer/vendor/admin), VendorProfile, KYC flow
+    │   ├── locations/        # DeliveryAddress + Haversine closest-vendors lookup API
+    │   ├── catalogue/        # Brands, Products, ProductVariants, VendorOffers & stock
+    │   ├── procurement/      # RFQs, VendorQuotes, Orders & fulfilment stages
+    │   └── governance/       # Audit logs & Marketplace policy settings
+    ├── manage.py
+    └── requirements.txt
 ```
 
-## Isolation Rules
-- Dedicated port (`3001` in dev), dedicated environment namespace (`MARKETPLACE_*` / `NEXT_PUBLIC_MARKETPLACE_*`), and dedicated session cookie (`civora_mkt_session`).
-- Zero imports from `../amijad-civora-frontend`.
-- Existing Amijad roles do not automatically grant marketplace permissions.
+## Quick Start
 
-## Commands
+### Frontend (`http://localhost:3001`)
 ```bash
-cd civora-marketplace
+cd civora-marketplace/frontend
 npm install
-npm run dev      # http://localhost:3001
-npm run lint
+npm run dev
 npm test
+```
+
+### Backend (`http://127.0.0.1:8001`)
+```bash
+cd civora-marketplace/backend
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+python manage.py makemigrations
+python manage.py migrate
+python manage.py runserver 127.0.0.1:8001
 ```
