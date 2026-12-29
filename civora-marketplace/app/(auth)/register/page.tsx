@@ -1,11 +1,12 @@
 'use client';
 
-import React, { Suspense, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, EyeOff, Check, AlertCircle, Building2, Store } from 'lucide-react';
 import { AuthJourneyShell } from '@/components/auth/AuthJourneyShell';
 import { useMarketplace } from '@/lib/services/marketplace-context';
+import { detectSubdomainRole } from '@/lib/auth/subdomains';
 import {
   PasswordStrengthMeter,
   evaluatePasswordStrength,
@@ -17,6 +18,7 @@ function RegisterInner() {
   const initialRole = searchParams.get('role') === 'vendor' ? 'mkt_vendor' : 'mkt_buyer';
 
   const { kycDraft, updateKycDraft, signIn } = useMarketplace();
+  const [lockedRole, setLockedRole] = useState<'mkt_buyer' | 'mkt_vendor' | null>(null);
   const [role, setRole] = useState<'mkt_buyer' | 'mkt_vendor'>(initialRole);
   const [phone, setPhone] = useState(kycDraft.phone || '');
   const [fullName, setFullName] = useState(kycDraft.fullName || '');
@@ -27,6 +29,15 @@ function RegisterInner() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    const hostRole = detectSubdomainRole(window.location.hostname);
+    if (hostRole === 'mkt_vendor' || hostRole === 'mkt_buyer') {
+      setLockedRole(hostRole);
+      setRole(hostRole);
+    }
+  }, []);
+
+  const activeRole = lockedRole ?? role;
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const passwordStrength = evaluatePasswordStrength(password);
   const passwordsMatch = confirmPassword.length > 0 && password === confirmPassword;
@@ -47,12 +58,12 @@ function RegisterInner() {
       return;
     }
 
-    signIn(role, {
+    signIn(activeRole, {
       name: fullName.trim(),
       email: email.trim(),
     });
     updateKycDraft({
-      role,
+      role: activeRole,
       phone: `+234 ${phone.trim()}`,
       fullName: fullName.trim(),
       email: email.trim(),
@@ -60,55 +71,74 @@ function RegisterInner() {
     router.push('/kyc/profile');
   };
 
+  const isVendorPortal = lockedRole === 'mkt_vendor';
+  const isBuyerPortal = lockedRole === 'mkt_buyer';
+
   return (
     <AuthJourneyShell
       currentStep={1}
-      role={role}
-      pillText={role === 'mkt_vendor' ? 'Join as a Verified Supplier' : 'Join Civora to Source'}
-      headline="Start your Journey"
+      role={activeRole}
+      pillText={
+        isVendorPortal
+          ? 'Civora Vendor Portal'
+          : isBuyerPortal
+            ? 'Civora Buyer Portal'
+            : activeRole === 'mkt_vendor'
+              ? 'Join as a Verified Supplier'
+              : 'Join Civora to Source'
+      }
+      headline={
+        isVendorPortal
+          ? 'Register as a Supplier'
+          : isBuyerPortal
+            ? 'Create Buyer Account'
+            : 'Start your Journey'
+      }
       subtitle="Follow these simple steps to register your account and complete mandatory KYC verification."
     >
       <div className="max-w-md w-full mx-auto space-y-6">
         <div className="text-center space-y-3">
           <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#001237]">
-            Join Us
+            {isVendorPortal ? 'Vendor Registration' : isBuyerPortal ? 'Buyer Registration' : 'Join Us'}
           </h2>
 
-          {/* Buyer vs Vendor Role Toggle */}
-          <div
-            className="inline-grid grid-cols-2 w-full bg-[#F6F8FB] p-1 rounded-xl border border-slate-200"
-            role="tablist"
-            aria-label="Choose account role"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={role === 'mkt_buyer'}
-              onClick={() => setRole('mkt_buyer')}
-              className={`inline-flex items-center justify-center gap-2 py-2.5 rounded-lg text-xs font-bold transition-all ${
-                role === 'mkt_buyer'
-                  ? 'bg-[#001237] text-white shadow-xs'
-                  : 'text-slate-600 hover:text-[#001237]'
-              }`}
+          {/* Buyer vs Vendor Role Toggle (hidden when locked to dedicated subdomain) */}
+          {!lockedRole && (
+            <div
+              className="inline-grid grid-cols-2 w-full bg-[#F6F8FB] p-1 rounded-xl border border-slate-200"
+              role="tablist"
+              aria-label="Choose account role"
             >
-              <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Buyer / Engineer</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={role === 'mkt_vendor'}
-              onClick={() => setRole('mkt_vendor')}
-              className={`inline-flex items-center justify-center gap-2 py-2.5 rounded-lg text-xs font-bold transition-all ${
-                role === 'mkt_vendor'
-                  ? 'bg-[#001237] text-white shadow-xs'
-                  : 'text-slate-600 hover:text-[#001237]'
-              }`}
-            >
-              <Store className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Vendor / Supplier</span>
-            </button>
-          </div>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={role === 'mkt_buyer'}
+                onClick={() => setRole('mkt_buyer')}
+                className={`inline-flex items-center justify-center gap-2 py-2.5 rounded-lg text-xs font-bold transition-all ${
+                  role === 'mkt_buyer'
+                    ? 'bg-[#001237] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-[#001237]'
+                }`}
+              >
+                <Building2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Buyer / Engineer</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={role === 'mkt_vendor'}
+                onClick={() => setRole('mkt_vendor')}
+                className={`inline-flex items-center justify-center gap-2 py-2.5 rounded-lg text-xs font-bold transition-all ${
+                  role === 'mkt_vendor'
+                    ? 'bg-[#001237] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-[#001237]'
+                }`}
+              >
+                <Store className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Vendor / Supplier</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {error && (
@@ -247,7 +277,7 @@ function RegisterInner() {
           <p className="text-center text-xs text-slate-600">
             Already have an account?{' '}
             <Link
-              href={role === 'mkt_vendor' ? '/login?role=vendor' : '/login'}
+              href={lockedRole ? '/login' : activeRole === 'mkt_vendor' ? '/login?role=vendor' : '/login'}
               className="font-bold text-[#001237] underline decoration-[#4FAAA7] underline-offset-4 hover:text-[#4FAAA7]"
             >
               Log in

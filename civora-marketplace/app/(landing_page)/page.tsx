@@ -22,6 +22,7 @@ import {
   PhoneCall,
 } from 'lucide-react';
 import { useMarketplace } from '@/lib/services/marketplace-context';
+import { getPortalHref } from '@/lib/auth/subdomains';
 import { calculateStraightLineKm } from '@/lib/mock-data/fixtures';
 import { DeliveryLocationDialog } from '@/components/ui/DeliveryLocationDialog';
 
@@ -919,7 +920,7 @@ export default function FerrovantCivoraLandingPage() {
                 </p>
                 <div className="pt-3 border-t border-[#001237]/15 flex flex-wrap items-center justify-between gap-3">
                   <Link
-                    href="/register?role=vendor"
+                    href={getPortalHref('vendor', '/register')}
                     className="inline-flex items-center gap-3 pl-4 pr-1.5 py-1.5 rounded-xl bg-[#001237] text-white text-xs font-bold hover:bg-[#18243D] transition-colors group"
                   >
                     <span>Start Vendor Onboarding &amp; KYC</span>
@@ -928,7 +929,7 @@ export default function FerrovantCivoraLandingPage() {
                     </span>
                   </Link>
                   <Link
-                    href="/login?role=vendor"
+                    href={getPortalHref('vendor', '/login')}
                     className="text-xs font-semibold text-[#001237]/80 hover:text-[#001237]"
                   >
                     Already a vendor? Sign in.
@@ -1120,7 +1121,7 @@ export default function FerrovantCivoraLandingPage() {
               </button>
 
               <Link
-                href="/register?role=vendor"
+                href={getPortalHref('vendor', '/register')}
                 className="inline-flex items-center justify-between sm:justify-start gap-3.5 pl-5 pr-1.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/25 text-white text-sm font-semibold transition-colors group min-h-[48px]"
               >
                 <span>Become a Vendor</span>

@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { buildLoginRedirectHref } from '@/lib/auth/redirects';
+import { getPortalBaseUrl } from '@/lib/auth/subdomains';
 import {
   AuditLogEntry,
   Brand,
@@ -132,6 +133,7 @@ interface MarketplaceContextValue {
 const KYC_STORAGE_KEY = 'civora_mkt_kyc_apps_v1';
 const ADMIN_AUTH_STORAGE_KEY = 'civora_mkt_admin_auth_v1';
 const USER_AUTH_STORAGE_KEY = 'civora_mkt_user_auth_v1';
+const ADDRESSES_STORAGE_KEY = 'civora_mkt_addresses_v1';
 
 function deriveNameFromEmail(email: string): string {
   const local = email.split('@')[0]?.trim() || '';
@@ -418,8 +420,39 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
       // Ignore storage errors
     }
 
+    try {
+      const rawAddresses = window.localStorage.getItem(ADDRESSES_STORAGE_KEY);
+      if (rawAddresses) {
+        const parsed = JSON.parse(rawAddresses) as {
+          addresses?: DeliveryAddress[];
+          selectedAddressId?: string;
+        };
+        if (Array.isArray(parsed.addresses) && parsed.addresses.length > 0) {
+          setAddresses(parsed.addresses);
+        }
+        if (parsed.selectedAddressId) {
+          setSelectedAddressId(parsed.selectedAddressId);
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
     setIsHydrated(true);
   }, []);
+
+  // Persist user-managed delivery addresses and active selection after hydration
+  useEffect(() => {
+    if (!isHydrated) return;
+    try {
+      window.localStorage.setItem(
+        ADDRESSES_STORAGE_KEY,
+        JSON.stringify({ addresses, selectedAddressId })
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [isHydrated, addresses, selectedAddressId]);
 
   // Sync KYC applications and user session across browser tabs via storage event
   useEffect(() => {
@@ -566,6 +599,11 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   };
 
   const protectedHref = (targetPath: string, role: 'buyer' | 'vendor' = 'buyer') => {
+    const portalBase = getPortalBaseUrl(role);
+    if (portalBase) {
+      const cleanPath = targetPath.startsWith('/') ? targetPath : `/${targetPath}`;
+      return `${portalBase}${cleanPath}`;
+    }
     if (isAuthenticated) return targetPath;
     return buildLoginRedirectHref(targetPath, role);
   };

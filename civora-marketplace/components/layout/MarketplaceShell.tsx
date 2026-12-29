@@ -20,6 +20,7 @@ import { MarketplaceBrand } from '@/components/brand/MarketplaceBrand';
 import { DashboardShell } from '@/components/dashboard/DashboardShell';
 import { useMarketplace } from '@/lib/services/marketplace-context';
 import { buildLoginRedirectHref } from '@/lib/auth/redirects';
+import { getPortalHref } from '@/lib/auth/subdomains';
 
 const PUBLIC_NAV = [
   { label: 'Home', href: '/' },
@@ -474,7 +475,7 @@ export function MarketplaceShell({ children }: { children: React.ReactNode }) {
                         <div className="p-2 space-y-1">
                           <Link
                             role="menuitem"
-                            href="/login"
+                            href={getPortalHref('buyer', '/login')}
                             onClick={() => setAuthMenuOpen(false)}
                             className="flex items-start gap-3 px-3 py-2.5 rounded-xl hover:bg-[#F6F8FB] transition-colors"
                           >
@@ -482,16 +483,33 @@ export function MarketplaceShell({ children }: { children: React.ReactNode }) {
                               <LogIn className="w-4 h-4" aria-hidden="true" />
                             </span>
                             <div>
-                              <p className="text-[13px] font-bold text-[#001237]">Sign In</p>
+                              <p className="text-[13px] font-bold text-[#001237]">Buyer Portal Sign In</p>
                               <p className="text-[11px] text-slate-500">
-                                Buyer &amp; Vendor marketplace login
+                                Manage RFQs, quotes &amp; site deliveries
                               </p>
                             </div>
                           </Link>
 
                           <Link
                             role="menuitem"
-                            href="/register?role=buyer"
+                            href={getPortalHref('vendor', '/login')}
+                            onClick={() => setAuthMenuOpen(false)}
+                            className="flex items-start gap-3 px-3 py-2.5 rounded-xl hover:bg-[#F6F8FB] transition-colors"
+                          >
+                            <span className="w-8 h-8 rounded-lg bg-[#EEF2F7] text-[#001237] flex items-center justify-center shrink-0 mt-0.5">
+                              <Store className="w-4 h-4" aria-hidden="true" />
+                            </span>
+                            <div>
+                              <p className="text-[13px] font-bold text-[#001237]">Vendor Portal Sign In</p>
+                              <p className="text-[11px] text-slate-500">
+                                Supplier inventory, RFQs &amp; dispatch
+                              </p>
+                            </div>
+                          </Link>
+
+                          <Link
+                            role="menuitem"
+                            href={getPortalHref('buyer', '/register')}
                             onClick={() => setAuthMenuOpen(false)}
                             className="flex items-start gap-3 px-3 py-2.5 rounded-xl hover:bg-[#F6F8FB] transition-colors"
                           >
@@ -499,7 +517,7 @@ export function MarketplaceShell({ children }: { children: React.ReactNode }) {
                               <UserPlus className="w-4 h-4" aria-hidden="true" />
                             </span>
                             <div>
-                              <p className="text-[13px] font-bold text-[#001237]">Create Account</p>
+                              <p className="text-[13px] font-bold text-[#001237]">Create Buyer Account</p>
                               <p className="text-[11px] text-slate-500">
                                 Register as a Buyer &amp; complete KYC
                               </p>
@@ -508,7 +526,7 @@ export function MarketplaceShell({ children }: { children: React.ReactNode }) {
 
                           <Link
                             role="menuitem"
-                            href="/register?role=vendor"
+                            href={getPortalHref('vendor', '/register')}
                             onClick={() => setAuthMenuOpen(false)}
                             className="flex items-start gap-3 px-3 py-2.5 rounded-xl hover:bg-[#F6F8FB] transition-colors"
                           >
@@ -638,23 +656,23 @@ export function MarketplaceShell({ children }: { children: React.ReactNode }) {
                     <>
                       <div className="grid grid-cols-2 gap-2.5">
                         <Link
-                          href="/login"
+                          href={getPortalHref('buyer', '/login')}
                           onClick={() => setMobileOpen(false)}
                           className="text-center px-3 py-2.5 rounded-xl text-sm font-semibold border border-[#4FAAA7]/60 bg-[#4FAAA7]/15 text-[#D8F2F0] min-h-[44px] flex items-center justify-center"
                         >
-                          Sign In
+                          Buyer Sign In
                         </Link>
                         <Link
-                          href="/register?role=buyer"
+                          href={getPortalHref('vendor', '/login')}
                           onClick={() => setMobileOpen(false)}
                           className="text-center px-3 py-2.5 rounded-xl text-sm font-semibold border border-white/20 text-white min-h-[44px] flex items-center justify-center"
                         >
-                          Create Account
+                          Vendor Sign In
                         </Link>
                       </div>
                       <div className="grid grid-cols-2 gap-2.5">
                         <Link
-                          href="/register?role=vendor"
+                          href={getPortalHref('vendor', '/register')}
                           onClick={() => setMobileOpen(false)}
                           className="text-center px-3 py-2.5 rounded-xl text-sm font-semibold bg-white/10 text-white min-h-[44px] flex items-center justify-center"
                         >
@@ -735,6 +753,7 @@ export function MarketplaceShell({ children }: { children: React.ReactNode }) {
               </h3>
               <ul className="space-y-2.5 text-sm text-slate-700">
                 <li><Link href="/how-it-works" className="hover:text-[#001237]">How it works</Link></li>
+                <li><Link href={getPortalHref('buyer', '/login')} className="hover:text-[#001237]">Buyer portal</Link></li>
                 <li><Link href={protectedHref('/buyer/rfqs', 'buyer')} className="hover:text-[#001237]">My requests</Link></li>
                 <li><Link href={protectedHref('/buyer/orders', 'buyer')} className="hover:text-[#001237]">Track procurement</Link></li>
                 <li><Link href="/#faq" className="hover:text-[#001237]">FAQs</Link></li>
@@ -747,15 +766,16 @@ export function MarketplaceShell({ children }: { children: React.ReactNode }) {
                 Vendors &amp; Support
               </h3>
               <ul className="space-y-2.5 text-sm text-slate-700">
-                <li><Link href="/register?role=vendor" className="hover:text-[#001237]">Become a vendor</Link></li>
+                <li><Link href={getPortalHref('vendor', '/register')} className="hover:text-[#001237]">Become a vendor</Link></li>
                 <li>
                   <Link
-                    href="/login?role=vendor"
+                    href={getPortalHref('vendor', '/login')}
                     className="hover:text-[#001237]"
                   >
-                    Vendor sign in
+                    Vendor portal
                   </Link>
                 </li>
+                <li><Link href={getPortalHref('admin', '/login')} className="hover:text-[#001237]">Admin console</Link></li>
                 <li><Link href="/contact" className="hover:text-[#001237]">Contact us</Link></li>
               </ul>
             </div>

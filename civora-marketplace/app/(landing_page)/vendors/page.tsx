@@ -22,6 +22,8 @@ import {
 import { useMarketplace } from '@/lib/services/marketplace-context';
 import { calculateStraightLineKm, formatNgn } from '@/lib/mock-data/fixtures';
 import { DeliveryAddressPicker } from '@/components/ui/DeliveryAddressPicker';
+import { LocationVendorMap } from '@/components/ui/LocationVendorMap';
+import { reverseGeocodeCoords } from '@/lib/location/geocoding';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { PublicHeroFrame } from '@/components/layout/PublicHeroFrame';
 
@@ -36,12 +38,34 @@ const RADAR_POSITIONS: Record<string, { top: string; left: string }> = {
 };
 
 export default function VendorsDirectoryPage() {
-  const { vendors, offers, products, selectedAddress, protectedHref } = useMarketplace();
+  const { vendors, offers, products, selectedAddress, addAddress, protectedHref } = useMarketplace();
   const [query, setQuery] = useState('');
   const [radiusKm, setRadiusKm] = useState<number>(25);
   const [verifiedOnly, setVerifiedOnly] = useState<boolean>(false);
   const [sortBy, setSortBy] = useState<'nearest' | 'rating' | 'response'>('nearest');
   const [expandedVendorId, setExpandedVendorId] = useState<string | null>('vnd-lagos-core');
+  const [pinFeedback, setPinFeedback] = useState<string | null>(null);
+
+  const handleMapPinChange = async (lat: number, lng: number) => {
+    setPinFeedback(`Locating pinned coordinates (${lat.toFixed(4)}, ${lng.toFixed(4)})...`);
+    const resolved = await reverseGeocodeCoords(lat, lng);
+    addAddress({
+      label: `${resolved.locality} Map Pin`,
+      projectName: `${resolved.locality} Pinned Location`,
+      street: resolved.street,
+      locality: resolved.locality,
+      state: resolved.state,
+      lat,
+      lng,
+      contactName: 'Site Receiver',
+      contactPhone: '',
+      isDefault: false,
+      serviceable: true,
+      archived: false,
+      hasPin: true,
+    });
+    setPinFeedback(`Showing closest vendors to ${resolved.locality}, ${resolved.state}`);
+  };
 
   const allEnriched = useMemo(() => {
     return vendors.map((vendor) => {
@@ -154,6 +178,46 @@ export default function VendorsDirectoryPage() {
       </PublicHeroFrame>
 
       <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 pt-10 space-y-10">
+
+      {/* ================================================================= */}
+      {/* 1B. INTERACTIVE LIVE MAP: PIN ANY LOCATION & PICK CLOSEST VENDORS */}
+      {/* ================================================================= */}
+      <section className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm sm:text-base font-bold text-[#001237] flex items-center gap-2">
+              <MapPin className="w-4 h-4 text-[#4FAAA7]" aria-hidden="true" />
+              <span>Interactive Supplier Proximity Map — {selectedAddress.locality}, {selectedAddress.state}</span>
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Click anywhere on the map or drag the site pin to move your location, or click any supplier marker to inspect stock and request a quote.
+            </p>
+          </div>
+          {pinFeedback && (
+            <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#D8F2F0] text-[#001237]">
+              {pinFeedback}
+            </span>
+          )}
+        </div>
+        <LocationVendorMap
+          centerLat={selectedAddress.lat}
+          centerLng={selectedAddress.lng}
+          siteLabel={selectedAddress.locality}
+          radiusKm={radiusKm}
+          vendors={allEnriched.map((item) => ({
+            vendor: item.vendor,
+            distanceKm: item.distanceKm,
+            inRange: item.distanceKm <= radiusKm,
+            deliversHere: item.deliversHere,
+            totalStockUnits: item.totalStockUnits,
+          }))}
+          selectedVendorId={expandedVendorId}
+          interactivePin={true}
+          heightClassName="h-[320px] sm:h-[360px]"
+          onSelectCoordinates={handleMapPinChange}
+          onSelectVendor={(id) => setExpandedVendorId(id)}
+        />
+      </section>
 
       {/* ================================================================= */}
       {/* 2. COMPACT SINGLE-ROW FILTER & RADIUS CONTROL BAR                 */}

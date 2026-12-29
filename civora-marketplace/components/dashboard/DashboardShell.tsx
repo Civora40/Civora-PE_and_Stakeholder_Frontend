@@ -28,12 +28,12 @@ import {
   Menu,
   X,
   LogOut,
-  Info,
   Scale,
   Search,
 } from 'lucide-react';
 import { useMarketplace } from '@/lib/services/marketplace-context';
 import { DeliveryAddressPicker } from '@/components/ui/DeliveryAddressPicker';
+import { detectSubdomainRole } from '@/lib/auth/subdomains';
 import { MarketplaceRole } from '@/types';
 
 interface NavItem {
@@ -209,25 +209,27 @@ export function DashboardShell({
 
   const handleSignOut = () => {
     setMobileDrawerOpen(false);
+    const onRoleSubdomain =
+      typeof window !== 'undefined' && detectSubdomainRole(window.location.hostname) !== null;
     if (roleScope === 'mkt_admin') {
       signOutAdmin();
       router.push('/admin/login');
     } else {
       signOut();
-      router.push('/');
+      router.push(onRoleSubdomain ? '/login' : '/');
     }
   };
 
   const renderSidebarNav = (isMobile = false) => (
-    <div className="flex flex-col h-full bg-white text-[#001237]">
-      {/* Clean White Brand Header */}
-      <div className="h-[72px] px-5 flex items-center justify-between gap-2 shrink-0">
+    <div className="flex flex-col h-full bg-[#001237] text-white">
+      {/* Dark Navy Brand Header */}
+      <div className="h-[72px] px-5 flex items-center justify-between gap-2 shrink-0 border-b border-white/10">
         <Link
           href={roleScope === 'mkt_admin' ? '/admin' : roleScope === 'mkt_vendor' ? '/vendor' : '/buyer'}
           onClick={() => isMobile && setMobileDrawerOpen(false)}
           className="inline-flex items-center gap-2.5 min-w-0"
         >
-          <span className="w-8 h-8 rounded-xl bg-[#001237] flex items-center justify-center shrink-0 p-1.5 shadow-xs">
+          <span className="w-8 h-8 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0 p-1.5 shadow-xs">
             <Image
               src="/images/brand_mark.png"
               alt="Civora"
@@ -239,7 +241,7 @@ export function DashboardShell({
           </span>
           {(!collapsed || isMobile) && (
             <div className="min-w-0">
-              <span className="font-['Encode_Sans_Condensed',sans-serif] text-lg font-extrabold tracking-[0.06em] text-[#001237] uppercase leading-none block">
+              <span className="font-['Encode_Sans_Condensed',sans-serif] text-lg font-extrabold tracking-[0.06em] text-white uppercase leading-none block">
                 CIVORA
               </span>
               <span className="text-[10px] font-semibold text-[#4FAAA7] tracking-wide truncate block mt-0.5">
@@ -253,7 +255,7 @@ export function DashboardShell({
             type="button"
             onClick={() => setMobileDrawerOpen(false)}
             aria-label="Close sidebar"
-            className="p-2 rounded-xl text-slate-500 hover:text-[#001237] hover:bg-slate-100"
+            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10"
           >
             <X className="w-5 h-5" />
           </button>
@@ -263,22 +265,22 @@ export function DashboardShell({
             onClick={() => setCollapsed((v) => !v)}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-[#001237] hover:bg-slate-100 shrink-0"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 shrink-0"
           >
             {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
           </button>
         )}
       </div>
 
-      {/* Grouped Navigation — Reference-Inspired Clean White Sidebar + #001237 Active Pill */}
+      {/* Grouped Navigation — Deep Civora Navy Sidebar */}
       <nav
         aria-label={`${roleLabel} navigation`}
-        className="flex-1 overflow-y-auto px-3.5 py-3 space-y-6"
+        className="flex-1 overflow-y-auto px-3.5 py-4 space-y-6"
       >
         {navGroups.map((group) => (
           <div key={group.heading} className="space-y-1">
             {(!collapsed || isMobile) && (
-              <p className="px-3 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400 mb-2">
+              <p className="px-3 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400/80 mb-2">
                 {group.heading}
               </p>
             )}
@@ -293,13 +295,13 @@ export function DashboardShell({
                   title={collapsed && !isMobile ? item.label : undefined}
                   className={`flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-[13px] transition-all ${
                     active
-                      ? 'bg-[#001237] text-white font-semibold shadow-sm'
-                      : 'text-slate-600 font-medium hover:bg-[#F4F6F9] hover:text-[#001237]'
+                      ? 'bg-white/12 text-white font-semibold shadow-sm border border-white/10'
+                      : 'text-slate-300 font-medium hover:bg-white/8 hover:text-white border border-transparent'
                   } ${collapsed && !isMobile ? 'justify-center px-0' : ''}`}
                 >
                   <span className="inline-flex items-center gap-3 min-w-0">
                     <Icon
-                      className={`w-4 h-4 shrink-0 ${active ? 'text-[#D8F2F0]' : 'text-slate-400'}`}
+                      className={`w-4 h-4 shrink-0 ${active ? 'text-[#4FAAA7]' : 'text-slate-400'}`}
                       aria-hidden="true"
                     />
                     {(!collapsed || isMobile) && <span className="truncate">{item.label}</span>}
@@ -307,7 +309,7 @@ export function DashboardShell({
                   {(!collapsed || isMobile) && item.badge ? (
                     <span
                       className={`px-2 py-0.5 rounded-full text-[10px] font-bold leading-none ${
-                        active ? 'bg-[#4FAAA7] text-[#001237]' : 'bg-[#D8F2F0] text-[#001237]'
+                        active ? 'bg-[#4FAAA7] text-[#001237]' : 'bg-white/12 text-[#D8F2F0]'
                       }`}
                     >
                       {item.badge}
@@ -320,12 +322,12 @@ export function DashboardShell({
         ))}
 
         {/* Link back to public marketplace */}
-        <div className="pt-3 border-t border-slate-100">
+        <div className="pt-3 border-t border-white/10">
           <Link
             href={roleScope === 'mkt_buyer' ? '/shop' : '/'}
             onClick={() => isMobile && setMobileDrawerOpen(false)}
             title={collapsed && !isMobile ? 'Back to marketplace' : undefined}
-            className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium text-slate-600 hover:bg-[#F4F6F9] hover:text-[#001237] transition-colors ${
+            className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium text-slate-300 hover:bg-white/8 hover:text-white transition-colors ${
               collapsed && !isMobile ? 'justify-center px-0' : ''
             }`}
           >
@@ -340,13 +342,13 @@ export function DashboardShell({
       </nav>
 
       {/* Sidebar Footer: Authorized Profile & Sign Out */}
-      <div className="p-3.5 border-t border-slate-100 shrink-0">
+      <div className="p-3.5 border-t border-white/10 shrink-0">
         <div
-          className={`flex items-center gap-2.5 p-2 rounded-2xl bg-[#F4F6F9] ${
+          className={`flex items-center gap-2.5 p-2 rounded-2xl bg-white/8 border border-white/10 ${
             collapsed && !isMobile ? 'justify-center p-1.5' : ''
           }`}
         >
-          <span className="w-9 h-9 rounded-full bg-[#001237] text-[#D8F2F0] text-[11px] font-extrabold flex items-center justify-center shrink-0">
+          <span className="w-9 h-9 rounded-full bg-[#4FAAA7] text-[#001237] text-[11px] font-extrabold flex items-center justify-center shrink-0">
             {roleScope === 'mkt_admin' ? (
               <ShieldCheck className="w-4 h-4" />
             ) : (
@@ -355,8 +357,8 @@ export function DashboardShell({
           </span>
           {(!collapsed || isMobile) && (
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold text-[#001237] truncate">{displayName}</p>
-              <p className="text-[10px] text-slate-500 truncate">{displaySub}</p>
+              <p className="text-xs font-bold text-white truncate">{displayName}</p>
+              <p className="text-[10px] text-slate-400 truncate">{displaySub}</p>
             </div>
           )}
           {(!collapsed || isMobile) && (
@@ -365,7 +367,7 @@ export function DashboardShell({
               onClick={handleSignOut}
               aria-label="Sign out"
               title="Sign out"
-              className="p-1.5 rounded-lg text-slate-400 hover:text-[#001237] hover:bg-white shrink-0 transition-colors"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 shrink-0 transition-colors"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -384,9 +386,9 @@ export function DashboardShell({
         Skip to main content
       </a>
 
-      {/* Desktop Collapsible Left Sidebar (Pure White Surface) */}
+      {/* Desktop Collapsible Left Sidebar (Fixed, Deep Civora Navy Surface) */}
       <aside
-        className={`hidden lg:flex flex-col shrink-0 bg-white border-r border-slate-200/75 sticky top-0 h-screen transition-[width] duration-200 ${
+        className={`hidden lg:flex flex-col shrink-0 bg-[#001237] border-r border-slate-800/80 lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 h-screen overflow-hidden transition-[width] duration-200 ${
           collapsed ? 'w-[78px]' : 'w-[248px]'
         }`}
       >
@@ -401,32 +403,21 @@ export function DashboardShell({
             if (e.target === e.currentTarget) setMobileDrawerOpen(false);
           }}
         >
-          <aside className="w-[272px] max-w-[85vw] bg-white h-full shadow-2xl">
+          <aside className="w-[272px] max-w-[85vw] bg-[#001237] h-full shadow-2xl">
             {renderSidebarNav(true)}
           </aside>
         </div>
       )}
 
       {/* Main Column */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        {/* Subtle Preview Data Indicator */}
-        <div
-          role="status"
-          className="bg-[#001237] text-white/90 text-[11px] px-4 sm:px-6 py-1.5 flex flex-wrap items-center justify-between gap-2"
-        >
-          <div className="flex items-center gap-2 min-w-0">
-            <Info className="w-3.5 h-3.5 text-[#4FAAA7] shrink-0" aria-hidden="true" />
-            <span className="truncate">
-              <strong>Preview data:</strong> Phase 01C review fixtures active. Live payments and external notifications are disabled.
-            </span>
-          </div>
-          <span className="text-[10px] font-mono uppercase tracking-wider text-[#D8F2F0] shrink-0">
-            WAT • NGN
-          </span>
-        </div>
-
+      <div
+        className={`flex-1 min-w-0 flex flex-col transition-[padding-left] duration-200 ${
+          collapsed ? 'lg:pl-[78px]' : 'lg:pl-[248px]'
+        }`}
+      >
         {/* Reference-Style Clean Operational Topbar */}
-        <header className="sticky top-0 z-30 bg-[#F4F6F9]/92 backdrop-blur-md border-b border-slate-200/70 px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-30 bg-[#F4F6F9]/92 backdrop-blur-md border-b border-slate-200/70">
+          <div className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -495,6 +486,7 @@ export function DashboardShell({
                 getUserInitials(displayName)
               )}
             </Link>
+          </div>
           </div>
         </header>
 
