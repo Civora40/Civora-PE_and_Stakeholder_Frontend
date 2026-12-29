@@ -177,6 +177,7 @@ export default function VendorInventoryPage() {
                         month: 'short',
                         hour: '2-digit',
                         minute: '2-digit',
+                        timeZone: 'Africa/Lagos',
                       })}
                     </td>
                     <td className="px-4 py-3.5 text-right">

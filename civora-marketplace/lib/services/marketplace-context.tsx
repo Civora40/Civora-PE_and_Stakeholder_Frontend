@@ -3,13 +3,17 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { buildLoginRedirectHref } from '@/lib/auth/redirects';
 import {
+  AuditLogEntry,
   Brand,
   DeliveryAddress,
   KYCSubmission,
+  MarketplaceNotification,
+  MarketplacePolicySetting,
   MarketplaceRole,
   MarketplaceUser,
   ModerationItem,
   Order,
+  OrderStage,
   Product,
   RFQ,
   Vendor,
@@ -45,6 +49,7 @@ interface StoredAuthSession {
 
 interface MarketplaceContextValue {
   isPreviewMode: boolean;
+  isHydrated: boolean;
   isAuthenticated: boolean;
   isAdminAuthenticated: boolean;
   adminEmail: string | null;
@@ -81,10 +86,30 @@ interface MarketplaceContextValue {
   acknowledgeRFQ: (id: string, vendorId: string) => void;
   submitVendorQuote: (rfqId: string, quote: Omit<VendorQuote, 'id' | 'submittedAt' | 'status'>) => void;
   acceptQuote: (rfqId: string, quoteId: string) => Order | null;
+  rejectQuote: (rfqId: string, quoteId: string, reason?: string) => void;
 
   orders: Order[];
   confirmOrderDelivery: (orderId: string) => void;
+  advanceVendorOrderStage: (
+    orderId: string,
+    stage: Extract<OrderStage, 'dispatched' | 'partial_delivery' | 'delivered'>,
+    deliveredQty?: number,
+    note?: string
+  ) => void;
   reportOrderException: (orderId: string, stage: 'delayed' | 'dispute' | 'returned', note: string) => void;
+
+  updateVendorProfile: (
+    vendorId: string,
+    patch: Partial<Pick<Vendor, 'name' | 'address' | 'locality' | 'contactPhone' | 'contactPolicyNote' | 'serviceableStates' | 'excludedLocalities'>>
+  ) => void;
+
+  notifications: MarketplaceNotification[];
+  markNotificationRead: (id: string) => void;
+  markAllNotificationsRead: (role: MarketplaceRole) => void;
+
+  auditLogs: AuditLogEntry[];
+  policySettings: MarketplacePolicySetting[];
+  updatePolicySetting: (id: string, nextValue: string, reason: string) => void;
 
   reviews: VendorReview[];
   submitVendorReview: (review: Omit<VendorReview, 'id' | 'createdAt' | 'moderationStatus'>) => void;
@@ -161,35 +186,180 @@ const SEEDED_KYC_APPLICATIONS: KYCSubmission[] = [
   },
 ];
 
+const SEEDED_NOTIFICATIONS: MarketplaceNotification[] = [
+  {
+    id: 'notif-b-01',
+    role: 'mkt_buyer',
+    title: 'Quotation received for RFQ-2026-0842',
+    body: 'Lagos Core Building Yard (CVM-LAG-104) quoted 100 of 200 bags of 50 kg cement — shortage flagged explicitly.',
+    href: '/buyer/quotes',
+    createdAt: '2026-12-28T09:15:00+01:00',
+    read: false,
+    tone: 'warning',
+  },
+  {
+    id: 'notif-b-02',
+    role: 'mkt_buyer',
+    title: 'Delivery in transit — ORD-2026-0519',
+    body: '50 bags of Supaset 50 kg cement dispatched to Surulere Site. Confirm receipt upon arrival.',
+    href: '/buyer/orders/ord-001',
+    createdAt: '2026-12-28T08:00:00+01:00',
+    read: false,
+    tone: 'info',
+  },
+  {
+    id: 'notif-b-03',
+    role: 'mkt_buyer',
+    title: 'Completed order eligible for review',
+    body: 'ORD-2026-0498 is completed. Share verified buyer feedback on quality and timeliness.',
+    href: '/buyer/reviews',
+    createdAt: '2026-12-27T17:20:00+01:00',
+    read: true,
+    tone: 'success',
+  },
+  {
+    id: 'notif-v-01',
+    role: 'mkt_vendor',
+    title: 'Incoming RFQ awaiting acknowledgement',
+    body: 'RFQ-2026-0845 requests 200 bags of 50 kg cement for Surulere delivery. Acknowledge to lock revision.',
+    href: '/vendor/rfqs',
+    createdAt: '2026-12-28T09:40:00+01:00',
+    read: false,
+    tone: 'warning',
+  },
+  {
+    id: 'notif-v-02',
+    role: 'mkt_vendor',
+    title: 'Low stock alert — 16 mm Deformed Rebar',
+    body: 'Available quantity dropped below threshold (25 lengths). Update stock before quoting new RFQs.',
+    href: '/vendor/inventory',
+    createdAt: '2026-12-28T07:50:00+01:00',
+    read: false,
+    tone: 'warning',
+  },
+  {
+    id: 'notif-a-01',
+    role: 'mkt_admin',
+    title: '2 KYC applications awaiting review',
+    body: 'Eko Bulk Materials & Logistics (Vendor) and Mainland Civil Works Ltd (Buyer) require verification.',
+    href: '/admin/vendors',
+    createdAt: '2026-12-28T07:15:00+01:00',
+    read: false,
+    tone: 'warning',
+  },
+  {
+    id: 'notif-a-02',
+    role: 'mkt_admin',
+    title: 'Custom product registry suggestion pending',
+    body: '2 kg crystalline waterproofing tub submitted for central registry verification.',
+    href: '/admin/catalogue',
+    createdAt: '2026-12-27T14:30:00+01:00',
+    read: false,
+    tone: 'info',
+  },
+];
+
+const SEEDED_AUDIT_LOGS: AuditLogEntry[] = [
+  {
+    id: 'aud-001',
+    actor: 'admin@civora.example',
+    actorRole: 'mkt_admin',
+    action: 'policy.reviewed',
+    target: 'RFQ Edit Window Policy',
+    reference: 'POL-RFQ-EDIT-v1',
+    reason: 'Pending stakeholder confirmation on 5–10 hour pre-acknowledgement cutoff.',
+    timestamp: '2026-12-28T08:10:00+01:00',
+  },
+  {
+    id: 'aud-002',
+    actor: 'CVM-LAG-104 (Lagos Core Yard)',
+    actorRole: 'mkt_vendor',
+    action: 'rfq.acknowledged',
+    target: 'RFQ-2026-0842',
+    reference: 'RFQ-2026-0842-v2',
+    reason: 'Vendor acknowledged latest revision; buyer editing locked.',
+    timestamp: '2026-12-28T08:45:00+01:00',
+  },
+  {
+    id: 'aud-003',
+    actor: 'Engr. Sunkanmi Olowoniyi',
+    actorRole: 'mkt_buyer',
+    action: 'order.created',
+    target: 'ORD-2026-0519',
+    reference: 'ORD-2026-0519',
+    reason: 'Accepted verified supplier quote with immutable delivery snapshot.',
+    timestamp: '2026-12-27T15:30:00+01:00',
+  },
+];
+
+const SEEDED_POLICY_SETTINGS: MarketplacePolicySetting[] = [
+  {
+    id: 'pol-01',
+    key: 'rfq_edit_window_hours',
+    name: 'Submitted RFQ Edit Window (Pre-Acknowledgement)',
+    value: 'Pending confirmation (5–10 hours proposed)',
+    allowedValues: 'Server-configured hours before vendor acknowledgement',
+    version: 1,
+    updatedBy: 'Marketplace Governance',
+    updatedAt: '2026-12-27T10:00:00+01:00',
+    pendingDecision: true,
+  },
+  {
+    id: 'pol-02',
+    key: 'default_proximity_radius_km',
+    name: 'Default Proximity Search Radius',
+    value: '25 km',
+    allowedValues: '5 km, 10 km, 25 km, 50 km, 100 km',
+    version: 2,
+    updatedBy: 'Marketplace Admin',
+    updatedAt: '2026-12-27T12:15:00+01:00',
+  },
+  {
+    id: 'pol-03',
+    key: 'split_sourcing_allocation',
+    name: 'Multi-Vendor Split Sourcing Rule',
+    value: 'Explicit buyer opt-in only (no silent auto-split)',
+    allowedValues: 'Explicit opt-in only',
+    version: 1,
+    updatedBy: 'Marketplace Governance',
+    updatedAt: '2026-12-26T16:00:00+01:00',
+  },
+  {
+    id: 'pol-04',
+    key: 'stock_freshness_warning_hours',
+    name: 'Inventory Freshness Warning Threshold',
+    value: '24 hours',
+    allowedValues: '12 hours, 24 hours, 48 hours',
+    version: 1,
+    updatedBy: 'Marketplace Admin',
+    updatedAt: '2026-12-26T16:00:00+01:00',
+  },
+];
+
 const MarketplaceContext = createContext<MarketplaceContextValue | null>(null);
 
+const DEFAULT_KYC_DRAFT: KYCSubmission = {
+  id: 'kyc-draft-01',
+  reference: 'KYC-2026-0418',
+  role: 'mkt_buyer',
+  fullName: '',
+  email: '',
+  phone: '',
+  organizationName: '',
+  locality: 'Surulere',
+  state: 'Lagos',
+  idType: 'NIN Slip',
+  uploadedDocs: [],
+  status: 'not_started',
+};
+
 export function MarketplaceProvider({ children }: { children: React.ReactNode }) {
-  const [authSession, setAuthSession] = useState<StoredAuthSession | null>(() => {
-    if (typeof window === 'undefined') return null;
-    try {
-      const raw = window.localStorage.getItem(USER_AUTH_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as StoredAuthSession;
-        if (parsed && parsed.role) return parsed;
-      }
-    } catch {
-      // Ignore storage errors
-    }
-    return null;
-  });
+  const [isHydrated, setIsHydrated] = useState(false);
+  const [authSession, setAuthSession] = useState<StoredAuthSession | null>(null);
   const isAuthenticated = Boolean(authSession);
-  const [adminEmail, setAdminEmail] = useState<string | null>(() => {
-    if (typeof window === 'undefined') return null;
-    try {
-      return window.sessionStorage.getItem(ADMIN_AUTH_STORAGE_KEY);
-    } catch {
-      return null;
-    }
-  });
+  const [adminEmail, setAdminEmail] = useState<string | null>(null);
   const isAdminAuthenticated = Boolean(adminEmail);
-  const [currentRole, setCurrentRole] = useState<MarketplaceRole>(
-    () => authSession?.role || 'mkt_buyer'
-  );
+  const [currentRole, setCurrentRole] = useState<MarketplaceRole>('mkt_buyer');
   const [addresses, setAddresses] = useState<DeliveryAddress[]>(INITIAL_ADDRESSES);
   const [selectedAddressId, setSelectedAddressId] = useState<string>(INITIAL_ADDRESSES[0].id);
   const [brands] = useState<Brand[]>(INITIAL_BRANDS);
@@ -200,49 +370,56 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   const [orders, setOrders] = useState<Order[]>(INITIAL_ORDERS);
   const [reviews, setReviews] = useState<VendorReview[]>(INITIAL_REVIEWS);
   const [moderationQueue, setModerationQueue] = useState<ModerationItem[]>(INITIAL_MODERATION_QUEUE);
-  const [kycApplications, setKycApplications] = useState<KYCSubmission[]>(() => {
-    if (typeof window === 'undefined') return SEEDED_KYC_APPLICATIONS;
+  const [notifications, setNotifications] = useState<MarketplaceNotification[]>(SEEDED_NOTIFICATIONS);
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(SEEDED_AUDIT_LOGS);
+  const [policySettings, setPolicySettings] = useState<MarketplacePolicySetting[]>(SEEDED_POLICY_SETTINGS);
+  const [kycApplications, setKycApplications] = useState<KYCSubmission[]>(SEEDED_KYC_APPLICATIONS);
+  const [kycDraft, setKycDraft] = useState<KYCSubmission>(DEFAULT_KYC_DRAFT);
+
+  // Hydrate persisted browser storage strictly after mount to prevent SSR/client hydration mismatches
+  useEffect(() => {
     try {
-      const raw = window.localStorage.getItem(KYC_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as { applications?: KYCSubmission[] };
-        if (Array.isArray(parsed.applications) && parsed.applications.length > 0) {
-          return parsed.applications;
+      const rawUser = window.localStorage.getItem(USER_AUTH_STORAGE_KEY);
+      if (rawUser) {
+        const parsed = JSON.parse(rawUser) as StoredAuthSession;
+        if (parsed && parsed.role) {
+          setAuthSession(parsed);
+          setCurrentRole(parsed.role);
         }
       }
     } catch {
       // Ignore storage errors
     }
-    return SEEDED_KYC_APPLICATIONS;
-  });
 
-  const [kycDraft, setKycDraft] = useState<KYCSubmission>(() => {
-    const defaultDraft: KYCSubmission = {
-      id: 'kyc-draft-01',
-      reference: 'KYC-2026-0418',
-      role: 'mkt_buyer',
-      fullName: '',
-      email: '',
-      phone: '',
-      organizationName: '',
-      locality: 'Surulere',
-      state: 'Lagos',
-      idType: 'NIN Slip',
-      uploadedDocs: [],
-      status: 'not_started',
-    };
-    if (typeof window === 'undefined') return defaultDraft;
     try {
-      const raw = window.localStorage.getItem(KYC_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as { draft?: KYCSubmission };
-        if (parsed.draft) return parsed.draft;
+      const storedAdmin = window.sessionStorage.getItem(ADMIN_AUTH_STORAGE_KEY);
+      if (storedAdmin) {
+        setAdminEmail(storedAdmin);
       }
     } catch {
       // Ignore storage errors
     }
-    return defaultDraft;
-  });
+
+    try {
+      const rawKyc = window.localStorage.getItem(KYC_STORAGE_KEY);
+      if (rawKyc) {
+        const parsed = JSON.parse(rawKyc) as {
+          applications?: KYCSubmission[];
+          draft?: KYCSubmission;
+        };
+        if (Array.isArray(parsed.applications) && parsed.applications.length > 0) {
+          setKycApplications(parsed.applications);
+        }
+        if (parsed.draft) {
+          setKycDraft(parsed.draft);
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
+    setIsHydrated(true);
+  }, []);
 
   // Sync KYC applications and user session across browser tabs via storage event
   useEffect(() => {
@@ -719,6 +896,161 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     );
   };
 
+  const appendAudit = (
+    actor: string,
+    actorRole: MarketplaceRole,
+    action: string,
+    target: string,
+    reference: string,
+    reason?: string
+  ) => {
+    setAuditLogs((prev) => [
+      {
+        id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        actor,
+        actorRole,
+        action,
+        target,
+        reference,
+        reason,
+        timestamp: new Date().toISOString(),
+      },
+      ...prev,
+    ]);
+  };
+
+  const rejectQuote = (rfqId: string, quoteId: string, reason?: string) => {
+    setRfqs((prev) =>
+      prev.map((rfq) => {
+        if (rfq.id !== rfqId) return rfq;
+        return {
+          ...rfq,
+          updatedAt: new Date().toISOString(),
+          quotes: rfq.quotes.map((q) =>
+            q.id === quoteId ? { ...q, status: 'rejected' } : q
+          ),
+        };
+      })
+    );
+    appendAudit(
+      currentUser.name,
+      currentRole,
+      'quote.rejected',
+      `Quote ${quoteId}`,
+      rfqId,
+      reason || 'Buyer declined quotation.'
+    );
+  };
+
+  const advanceVendorOrderStage = (
+    orderId: string,
+    stage: Extract<OrderStage, 'dispatched' | 'partial_delivery' | 'delivered'>,
+    deliveredQty?: number,
+    note?: string
+  ) => {
+    const now = new Date().toISOString();
+    const stageTitles: Record<typeof stage, string> = {
+      dispatched: 'Dispatched from Supplier Yard',
+      partial_delivery: 'Partial Delivery Recorded',
+      delivered: 'Marked Delivered by Vendor (Awaiting Buyer Receipt)',
+    };
+    setOrders((prev) =>
+      prev.map((o) => {
+        if (o.id !== orderId) return o;
+        const nextDelivered =
+          typeof deliveredQty === 'number'
+            ? Math.min(o.orderedQty, Math.max(0, deliveredQty))
+            : stage === 'delivered'
+              ? o.orderedQty
+              : o.deliveredQty;
+        return {
+          ...o,
+          currentStage: stage,
+          deliveredQty: nextDelivered,
+          actualDeliveryDate: stage === 'delivered' ? now.slice(0, 10) : o.actualDeliveryDate,
+          timeline: [
+            ...o.timeline.map((ev) =>
+              ev.status === 'current' ? { ...ev, status: 'completed' as const } : ev
+            ),
+            {
+              id: `ev-vnd-${Date.now()}`,
+              stage,
+              title: stageTitles[stage],
+              description:
+                note?.trim() ||
+                (stage === 'partial_delivery'
+                  ? `Recorded ${nextDelivered} of ${o.orderedQty} ${o.unitOfMeasure} delivered; remaining balance open.`
+                  : `${stageTitles[stage]} by ${o.vendorName}.`),
+              timestamp: now,
+              actualDate: now.slice(0, 10),
+              actor: `${o.vendorName} (${o.vendorCode})`,
+              status: 'current',
+            },
+          ],
+        };
+      })
+    );
+    appendAudit(
+      currentUser.name,
+      'mkt_vendor',
+      `order.${stage}`,
+      orderId,
+      orderId,
+      note || stageTitles[stage]
+    );
+  };
+
+  const updateVendorProfile = (
+    vendorId: string,
+    patch: Partial<Pick<Vendor, 'name' | 'address' | 'locality' | 'contactPhone' | 'contactPolicyNote' | 'serviceableStates' | 'excludedLocalities'>>
+  ) => {
+    setVendors((prev) => prev.map((v) => (v.id === vendorId ? { ...v, ...patch } : v)));
+    appendAudit(
+      currentUser.name,
+      'mkt_vendor',
+      'vendor.profile_updated',
+      vendorId,
+      vendorId,
+      'Updated vendor storefront or fulfilment location details.'
+    );
+  };
+
+  const markNotificationRead = (id: string) => {
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+  };
+
+  const markAllNotificationsRead = (role: MarketplaceRole) => {
+    setNotifications((prev) => prev.map((n) => (n.role === role ? { ...n, read: true } : n)));
+  };
+
+  const updatePolicySetting = (id: string, nextValue: string, reason: string) => {
+    const now = new Date().toISOString();
+    const actor = adminEmail || currentUser.name;
+    const target = policySettings.find((p) => p.id === id);
+    setPolicySettings((prev) =>
+      prev.map((p) =>
+        p.id === id
+          ? {
+              ...p,
+              value: nextValue,
+              version: p.version + 1,
+              updatedBy: actor,
+              updatedAt: now,
+              pendingDecision: false,
+            }
+          : p
+      )
+    );
+    appendAudit(
+      actor,
+      'mkt_admin',
+      'policy.updated',
+      target?.name || id,
+      `${target?.key || id}-v${(target?.version || 1) + 1}`,
+      reason
+    );
+  };
+
   const reportOrderException = (
     orderId: string,
     stage: 'delayed' | 'dispute' | 'returned',
@@ -787,6 +1119,14 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         )
       );
     }
+    appendAudit(
+      adminEmail || currentUser.name,
+      'mkt_admin',
+      `moderation.${status}`,
+      target?.title || id,
+      id,
+      reason
+    );
   };
 
   const updateKycDraft = (patch: Partial<KYCSubmission>) => {
@@ -852,6 +1192,15 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     setKycApplications(nextApps);
     setKycDraft(nextDraft);
     persistKycState(nextApps, nextDraft);
+    const target = kycApplications.find((a) => a.id === kycId);
+    appendAudit(
+      adminEmail || 'Marketplace Admin',
+      'mkt_admin',
+      `kyc.${decision}`,
+      target?.organizationName || target?.fullName || kycId,
+      target?.reference || kycId,
+      reason
+    );
   };
 
   const simulateApproveKyc = () => {
@@ -866,6 +1215,7 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
     <MarketplaceContext.Provider
       value={{
         isPreviewMode: true,
+        isHydrated,
         isAuthenticated,
         isAdminAuthenticated,
         adminEmail,
@@ -898,9 +1248,18 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         acknowledgeRFQ,
         submitVendorQuote,
         acceptQuote,
+        rejectQuote,
         orders,
         confirmOrderDelivery,
+        advanceVendorOrderStage,
         reportOrderException,
+        updateVendorProfile,
+        notifications,
+        markNotificationRead,
+        markAllNotificationsRead,
+        auditLogs,
+        policySettings,
+        updatePolicySetting,
         reviews,
         submitVendorReview,
         moderationQueue,

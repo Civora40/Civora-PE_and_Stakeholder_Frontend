@@ -211,7 +211,7 @@ export default function ProductDetailPage() {
             {totalWeightKg !== null && (
               <p className="mt-1.5 inline-flex items-center gap-1 text-xs text-slate-600">
                 <Scale className="w-3.5 h-3.5 text-[#4FAAA7]" aria-hidden="true" />
-                Total calculated weight: <strong>{totalWeightKg.toLocaleString()} kg</strong> (
+                Total calculated weight: <strong>{totalWeightKg.toLocaleString('en-NG')} kg</strong> (
                 {(totalWeightKg / 1000).toFixed(2)} tonnes)
               </p>
             )}

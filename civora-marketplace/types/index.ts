@@ -292,3 +292,37 @@ export interface ModerationItem {
   decisionReason?: string;
   details: string;
 }
+
+export interface MarketplaceNotification {
+  id: string;
+  role: MarketplaceRole;
+  title: string;
+  body: string;
+  href: string;
+  createdAt: string;
+  read: boolean;
+  tone: 'info' | 'success' | 'warning';
+}
+
+export interface AuditLogEntry {
+  id: string;
+  actor: string;
+  actorRole: MarketplaceRole;
+  action: string;
+  target: string;
+  reference: string;
+  reason?: string;
+  timestamp: string;
+}
+
+export interface MarketplacePolicySetting {
+  id: string;
+  key: string;
+  name: string;
+  value: string;
+  allowedValues: string;
+  version: number;
+  updatedBy: string;
+  updatedAt: string;
+  pendingDecision?: boolean;
+}

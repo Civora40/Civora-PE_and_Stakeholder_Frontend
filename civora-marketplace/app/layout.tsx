@@ -31,8 +31,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="h-full bg-slate-50 overflow-x-hidden">
-      <body className="min-h-full flex flex-col bg-slate-50 text-[#001237] antialiased overflow-x-hidden">
+    <html lang="en" className="h-full bg-slate-50 overflow-x-hidden" suppressHydrationWarning>
+      <body className="min-h-full flex flex-col bg-slate-50 text-[#001237] antialiased overflow-x-hidden" suppressHydrationWarning>
         <MarketplaceProvider>
           <MarketplaceShell>{children}</MarketplaceShell>
         </MarketplaceProvider>

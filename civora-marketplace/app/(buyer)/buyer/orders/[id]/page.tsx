@@ -150,11 +150,11 @@ export default function OrderTrackingDetailPage() {
           <div>
             <span className="text-slate-500 block">Planned / Actual Delivery</span>
             <strong className="text-[#001237]">
-              Planned: {new Date(order.expectedDeliveryDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+              Planned: {new Date(order.expectedDeliveryDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Africa/Lagos' })}
             </strong>
             {order.actualDeliveryDate && (
               <span className="block text-emerald-700 font-semibold">
-                Actual: {new Date(order.actualDeliveryDate).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                Actual: {new Date(order.actualDeliveryDate).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Lagos' })}
               </span>
             )}
           </div>
@@ -194,9 +194,10 @@ export default function OrderTrackingDetailPage() {
                           month: 'short',
                           hour: '2-digit',
                           minute: '2-digit',
+                          timeZone: 'Africa/Lagos',
                         }) + ' WAT'
                       : ev.plannedDate
-                        ? `Planned: ${new Date(ev.plannedDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}`
+                        ? `Planned: ${new Date(ev.plannedDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', timeZone: 'Africa/Lagos' })}`
                         : 'Pending'}
                   </span>
                 </div>

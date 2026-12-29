@@ -5,17 +5,10 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  Search,
-  FileText,
-  Truck,
   Store,
   ShieldCheck,
   Menu,
   X,
-  Info,
-  Package,
-  BarChart3,
-  MapPin,
   Plus,
   LogOut,
   ChevronDown,
@@ -24,10 +17,9 @@ import {
   LayoutDashboard,
 } from 'lucide-react';
 import { MarketplaceBrand } from '@/components/brand/MarketplaceBrand';
-import { DeliveryAddressPicker } from '@/components/ui/DeliveryAddressPicker';
+import { DashboardShell } from '@/components/dashboard/DashboardShell';
 import { useMarketplace } from '@/lib/services/marketplace-context';
 import { buildLoginRedirectHref } from '@/lib/auth/redirects';
-import { MarketplaceRole } from '@/types';
 
 const PUBLIC_NAV = [
   { label: 'Home', href: '/' },
@@ -36,26 +28,6 @@ const PUBLIC_NAV = [
   { label: 'Vendors', href: '/vendors' },
   { label: 'How it works', href: '/how-it-works' },
   { label: 'Contact', href: '/contact' },
-];
-
-const BUYER_WORKSPACE_NAV = [
-  { label: 'Browse materials', href: '/shop', icon: Search },
-  { label: 'Compare', href: '/buyer/vendors', icon: BarChart3 },
-  { label: 'My requests', href: '/buyer/rfqs', icon: FileText },
-  { label: 'Track orders', href: '/buyer/orders', icon: Truck },
-  { label: 'Addresses', href: '/buyer/addresses', icon: MapPin },
-];
-
-const VENDOR_NAV = [
-  { label: 'Workbench', href: '/vendor', icon: Store },
-  { label: 'Inventory', href: '/vendor/inventory', icon: Package },
-  { label: 'RFQ Inbox', href: '/vendor/rfqs', icon: FileText },
-  { label: 'Performance', href: '/vendor/performance', icon: BarChart3 },
-];
-
-const ADMIN_NAV = [
-  { label: 'Moderation Queue', href: '/admin', icon: ShieldCheck },
-  { label: 'Public Site', href: '/', icon: Search },
 ];
 
 function isWorkspaceRoute(pathname: string): boolean {
@@ -104,12 +76,12 @@ export function MarketplaceShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const {
+    isHydrated,
     isAuthenticated,
     isAdminAuthenticated,
     currentRole,
     currentUser,
     kycDraft,
-    switchRole,
     signOut,
     protectedHref,
   } = useMarketplace();
@@ -128,7 +100,7 @@ export function MarketplaceShell({ children }: { children: React.ReactNode }) {
   // Enforce strict separate authentication for Admin (/admin -> /admin/login)
   // and Buyer/Vendor (/buyer/*, /vendor/* -> /login, with KYC pending gate).
   useEffect(() => {
-    if (inAuth) return;
+    if (!isHydrated || inAuth) return;
     if (isAdminRoute) {
       if (!isAdminAuthenticated) {
         router.replace('/admin/login');
@@ -144,6 +116,7 @@ export function MarketplaceShell({ children }: { children: React.ReactNode }) {
       router.replace('/kyc/pending');
     }
   }, [
+    isHydrated,
     inAuth,
     inWorkspace,
     isAdminRoute,
@@ -185,58 +158,112 @@ export function MarketplaceShell({ children }: { children: React.ReactNode }) {
     };
   }, [authMenuOpen]);
 
-  const workspaceNavItems =
-    currentRole === 'mkt_vendor'
-      ? VENDOR_NAV
-      : currentRole === 'mkt_admin'
-        ? ADMIN_NAV
-        : BUYER_WORKSPACE_NAV;
-
   const isActive = (href: string) => {
     if (href === '/') return pathname === '/';
     return pathname === href || pathname.startsWith(`${href}/`);
-  };
-
-  const handleRoleChange = (role: MarketplaceRole) => {
-    switchRole(role);
-    setMobileOpen(false);
   };
 
   if (inAuth) {
     return <>{children}</>;
   }
 
-  if (isAdminRoute && !isAdminAuthenticated) {
-    return (
-      <div className="min-h-screen bg-[#F6F8FB] flex items-center justify-center p-6 text-center">
-        <div className="space-y-2">
-          <p className="text-sm font-bold text-[#001237]">Administrator authentication required</p>
-          <p className="text-xs text-slate-500">Redirecting to Admin Sign In...</p>
+  if (isAdminRoute) {
+    if (!isHydrated) {
+      return (
+        <div className="min-h-screen bg-[#F6F8FB] flex items-center justify-center p-6 text-center">
+          <div className="space-y-2">
+            <p className="text-sm font-bold text-[#001237]">Loading workspace</p>
+            <p className="text-xs text-slate-500">Verifying administrator session...</p>
+          </div>
         </div>
-      </div>
-    );
+      );
+    }
+    if (!isAdminAuthenticated) {
+      return (
+        <div className="min-h-screen bg-[#F6F8FB] flex items-center justify-center p-6 text-center">
+          <div className="space-y-2">
+            <p className="text-sm font-bold text-[#001237]">Administrator authentication required</p>
+            <p className="text-xs text-slate-500">Redirecting to Admin Sign In...</p>
+          </div>
+        </div>
+      );
+    }
+    return <DashboardShell roleScope="mkt_admin">{children}</DashboardShell>;
   }
 
-  if (inWorkspace && !isAdminRoute && !isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-[#F6F8FB] flex items-center justify-center p-6 text-center">
-        <div className="space-y-2">
-          <p className="text-sm font-bold text-[#001237]">Authentication required</p>
-          <p className="text-xs text-slate-500">Redirecting to Civora Sign In...</p>
+  if (inWorkspace) {
+    if (!isHydrated) {
+      return (
+        <div className="min-h-screen bg-[#F6F8FB] flex items-center justify-center p-6 text-center">
+          <div className="space-y-2">
+            <p className="text-sm font-bold text-[#001237]">Loading workspace</p>
+            <p className="text-xs text-slate-500">Verifying Civora Marketplace session...</p>
+          </div>
         </div>
-      </div>
-    );
-  }
+      );
+    }
+    if (!isAuthenticated) {
+      return (
+        <div className="min-h-screen bg-[#F6F8FB] flex items-center justify-center p-6 text-center">
+          <div className="space-y-2">
+            <p className="text-sm font-bold text-[#001237]">Authentication required</p>
+            <p className="text-xs text-slate-500">Redirecting to Civora Sign In...</p>
+          </div>
+        </div>
+      );
+    }
+    if (isPendingKyc) {
+      return (
+        <div className="min-h-screen bg-[#F6F8FB] flex items-center justify-center p-6 text-center">
+          <div className="space-y-2">
+            <p className="text-sm font-bold text-[#001237]">Account pending KYC approval</p>
+            <p className="text-xs text-slate-500">Redirecting to your verification status...</p>
+          </div>
+        </div>
+      );
+    }
 
-  if (inWorkspace && !isAdminRoute && isAuthenticated && isPendingKyc) {
-    return (
-      <div className="min-h-screen bg-[#F6F8FB] flex items-center justify-center p-6 text-center">
-        <div className="space-y-2">
-          <p className="text-sm font-bold text-[#001237]">Account pending KYC approval</p>
-          <p className="text-xs text-slate-500">Redirecting to your verification status...</p>
+    const expectedRole = pathname.startsWith('/vendor') ? 'mkt_vendor' : 'mkt_buyer';
+    if (currentRole !== expectedRole) {
+      return (
+        <div className="min-h-screen bg-[#F6F8FB] flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-4 shadow-sm">
+            <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-800 mx-auto flex items-center justify-center">
+              <ShieldCheck className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-mono uppercase tracking-wider text-amber-700 font-bold">
+                403 • Access Restricted
+              </p>
+              <h1 className="text-lg font-bold text-[#001237]">
+                {expectedRole === 'mkt_vendor'
+                  ? 'Vendor workspace access required'
+                  : 'Buyer workspace access required'}
+              </h1>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Your current signed-in account does not hold the required marketplace role for this route.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+              <Link
+                href={currentRole === 'mkt_vendor' ? '/vendor' : '/buyer'}
+                className="px-4 py-2.5 rounded-xl bg-[#001237] text-white text-xs font-bold hover:bg-[#18243D]"
+              >
+                Go to my workspace
+              </Link>
+              <Link
+                href={`/login?role=${expectedRole === 'mkt_vendor' ? 'vendor' : 'buyer'}`}
+                className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-[#001237] hover:bg-slate-50"
+              >
+                Sign in with another account
+              </Link>
+            </div>
+          </div>
         </div>
-      </div>
-    );
+      );
+    }
+
+    return <DashboardShell roleScope={expectedRole}>{children}</DashboardShell>;
   }
 
   return (
@@ -249,59 +276,16 @@ export function MarketplaceShell({ children }: { children: React.ReactNode }) {
         Skip to main content
       </a>
 
-      {/* Workspace-only preview banner (not shown on public pages) */}
-      {inWorkspace && (
-        <div
-          role="status"
-          className="bg-[#001237] text-white text-xs px-4 py-2 border-b border-white/10"
-        >
-          <div className="max-w-[1240px] mx-auto flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Info className="w-4 h-4 text-[#4FAAA7] shrink-0" aria-hidden="true" />
-              <span>
-                <strong>Preview data:</strong> Review fixtures &amp; illustrative estimates. Real submissions and notifications are disabled.
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-slate-300 hidden sm:inline">Workspace role:</span>
-              <div className="inline-flex rounded-md bg-white/10 p-0.5" role="group" aria-label="Switch preview persona">
-                {(
-                  [
-                    { id: 'mkt_buyer', label: 'Buyer', href: '/buyer/rfqs' },
-                    { id: 'mkt_vendor', label: 'Vendor', href: '/vendor' },
-                    { id: 'mkt_admin', label: 'Admin', href: '/admin' },
-                  ] as const
-                ).map((r) => (
-                  <Link
-                    key={r.id}
-                    href={r.href}
-                    onClick={() => handleRoleChange(r.id)}
-                    className={`px-2.5 py-1 rounded text-[11px] font-semibold transition-colors ${
-                      currentRole === r.id
-                        ? 'bg-[#4FAAA7] text-[#001237]'
-                        : 'text-slate-200 hover:text-white'
-                    }`}
-                  >
-                    {r.label}
-                  </Link>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* ================================================================= */}
       {/* PUBLIC FLOATING DARK GLASS NAVBAR (Ferrovant Style + Civora Navy) */}
       {/* ================================================================= */}
-      {!inWorkspace ? (
-        <header
-          className={`${
-            isLandingHome
-              ? 'fixed top-3 sm:top-6 inset-x-0 z-50 px-3 sm:px-8 pointer-events-none'
-              : 'sticky top-3 sm:top-4 z-50 px-3 sm:px-6 pt-3 sm:pt-4 pointer-events-none'
-          }`}
-        >
+      <header
+        className={`${
+          isLandingHome
+            ? 'fixed top-3 sm:top-6 inset-x-0 z-50 px-3 sm:px-8 pointer-events-none'
+            : 'sticky top-3 sm:top-4 z-50 px-3 sm:px-6 pt-3 sm:pt-4 pointer-events-none'
+        }`}
+      >
           <div className="pointer-events-auto max-w-[1200px] mx-auto rounded-2xl bg-[#001237]/88 backdrop-blur-md border border-white/15 shadow-lg px-4 sm:px-5 h-16 flex items-center justify-between gap-6">
             {/* Left: Civora Mark + Wordmark (clean, no subtitle) */}
             <Link
@@ -432,7 +416,7 @@ export function MarketplaceShell({ children }: { children: React.ReactNode }) {
                         <div className="p-2 space-y-1">
                           <Link
                             role="menuitem"
-                            href={currentRole === 'mkt_vendor' ? '/vendor' : '/buyer/rfqs'}
+                            href={currentRole === 'mkt_vendor' ? '/vendor' : '/buyer'}
                             onClick={() => setAuthMenuOpen(false)}
                             className="flex items-start gap-3 px-3 py-2.5 rounded-xl hover:bg-[#F6F8FB] transition-colors"
                           >
@@ -623,7 +607,7 @@ export function MarketplaceShell({ children }: { children: React.ReactNode }) {
                       </div>
                       <div className="grid grid-cols-2 gap-2.5">
                         <Link
-                          href={currentRole === 'mkt_vendor' ? '/vendor' : '/buyer/rfqs'}
+                          href={currentRole === 'mkt_vendor' ? '/vendor' : '/buyer'}
                           onClick={() => setMobileOpen(false)}
                           className="text-center px-3 py-2.5 rounded-xl text-sm font-semibold border border-[#4FAAA7]/50 bg-[#4FAAA7]/15 text-[#D8F2F0] min-h-[44px] flex items-center justify-center"
                         >
@@ -690,122 +674,7 @@ export function MarketplaceShell({ children }: { children: React.ReactNode }) {
               </nav>
             </div>
           )}
-        </header>
-      ) : (
-        <header className="sticky top-0 z-40 bg-white border-b border-slate-200 shadow-xs">
-          <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-4 min-w-0">
-              <MarketplaceBrand href="/" />
-              {currentRole === 'mkt_buyer' && (
-                <div className="hidden xl:flex items-center pl-4 border-l border-slate-200">
-                  <DeliveryAddressPicker compact />
-                </div>
-              )}
-            </div>
-
-            <nav className="hidden lg:flex items-center gap-1" aria-label="Workspace navigation">
-              {workspaceNavItems.map((item) => {
-                const Icon = item.icon;
-                const active = isActive(item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors ${
-                      active
-                        ? 'bg-[#001237] text-white'
-                        : 'text-slate-700 hover:bg-slate-100 hover:text-[#001237]'
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>{item.label}</span>
-                  </Link>
-                );
-              })}
-            </nav>
-
-            <div className="flex items-center gap-2 shrink-0">
-              {currentRole === 'mkt_buyer' && (
-                <Link
-                  href="/buyer/rfqs/new"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold bg-[#4FAAA7] text-[#001237] hover:bg-[#3f9794] transition-colors"
-                >
-                  <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Create RFQ</span>
-                </Link>
-              )}
-              <div className="hidden md:flex flex-col text-right leading-tight pl-2 border-l border-slate-200">
-                <span className="text-xs font-semibold text-[#001237] truncate max-w-[150px]">
-                  {currentUser.name}
-                </span>
-                <span className="text-[10px] text-slate-500 truncate max-w-[150px]">
-                  {currentUser.vendorCode ? `${currentUser.vendorCode} • Vendor` : currentUser.organizationName}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  signOut();
-                  router.push('/');
-                }}
-                aria-label="Sign out"
-                title="Sign out"
-                className="p-2 rounded-lg text-slate-500 hover:text-[#001237] hover:bg-slate-100"
-              >
-                <LogOut className="w-4 h-4" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setMobileOpen((v) => !v)}
-                className="lg:hidden p-2 rounded-lg text-[#001237] hover:bg-slate-100 min-h-[44px] min-w-[44px] flex items-center justify-center"
-                aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-                aria-expanded={mobileOpen}
-              >
-                {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-              </button>
-            </div>
-          </div>
-
-          {currentRole === 'mkt_buyer' && (
-            <div className="xl:hidden border-t border-slate-100 bg-slate-50/80 px-4 py-2">
-              <div className="max-w-[1240px] mx-auto flex items-center justify-between gap-2">
-                <DeliveryAddressPicker compact />
-                <Link
-                  href="/buyer/addresses"
-                  className="text-[11px] font-semibold text-[#3B68DE] hover:underline shrink-0"
-                >
-                  Change site
-                </Link>
-              </div>
-            </div>
-          )}
-
-          {mobileOpen && (
-            <nav
-              aria-label="Mobile workspace navigation"
-              className="lg:hidden border-t border-slate-200 bg-white px-4 py-3 space-y-1 shadow-md"
-            >
-              {workspaceNavItems.map((item) => {
-                const Icon = item.icon;
-                const active = isActive(item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-semibold ${
-                      active ? 'bg-[#001237] text-white' : 'text-slate-700 hover:bg-slate-100'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>{item.label}</span>
-                  </Link>
-                );
-              })}
-            </nav>
-          )}
-        </header>
-      )}
+      </header>
 
       {/* Main Content — Landing home renders full-bleed framed sections; inner pages use 1240px container */}
       {isLandingHome ? (
@@ -896,7 +765,7 @@ export function MarketplaceShell({ children }: { children: React.ReactNode }) {
         {/* Middle Utility Hairline Bar */}
         <div className="border-t border-slate-200/80">
           <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
-            <p>© {new Date().getFullYear()} Civora. All rights reserved.</p>
+            <p suppressHydrationWarning>© {new Date().getFullYear()} Civora. All rights reserved.</p>
           </div>
         </div>
 

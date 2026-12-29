@@ -1,517 +1,286 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
   ShieldCheck,
-  CheckCircle2,
-  XCircle,
-  Lock,
-  Building2,
-  Store,
-  FileCheck,
+  ArrowRight,
   Clock,
-  Users,
-  Layers,
-  LogOut,
+  ScrollText,
 } from 'lucide-react';
 import { useMarketplace } from '@/lib/services/marketplace-context';
+import {
+  PageHeader,
+  KpiCard,
+  HeroMetricCard,
+  DonutBreakdownCard,
+  PillBarChartCard,
+  SectionCard,
+  formatWatDate,
+} from '@/components/dashboard/DashboardPrimitives';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 
-export default function AdminDashboardPage() {
-  const router = useRouter();
+export default function AdminOverviewPage() {
   const {
-    adminEmail,
-    signOutAdmin,
+    vendors,
+    rfqs,
+    orders,
     kycApplications,
-    reviewKycApplication,
     moderationQueue,
-    decideModerationItem,
+    auditLogs,
   } = useMarketplace();
 
-  const [activeTab, setActiveTab] = useState<'kyc' | 'moderation'>('kyc');
-  const [roleFilter, setRoleFilter] = useState<'all' | 'mkt_buyer' | 'mkt_vendor'>('all');
-  const [statusFilter, setStatusFilter] = useState<
-    'all' | 'submitted_pending_review' | 'verified' | 'rejected'
-  >('all');
-  const [kycReasons, setKycReasons] = useState<Record<string, string>>({});
-  const [modReasons, setModReasons] = useState<Record<string, string>>({});
-  const [banner, setBanner] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
-
-  const pendingKycCount = kycApplications.filter(
-    (a) => a.status === 'submitted_pending_review'
+  const activeBuyersCount =
+    1 + kycApplications.filter((a) => a.role === 'mkt_buyer' && a.status === 'verified').length;
+  const activeVendorsCount = vendors.filter((v) => v.verified).length;
+  const pendingKyc = kycApplications.filter((a) => a.status === 'submitted_pending_review');
+  const openRfqsCount = rfqs.filter((r) =>
+    ['submitted', 'acknowledged', 'quoted'].includes(r.status)
   ).length;
-  const approvedBuyersCount = kycApplications.filter(
-    (a) => a.role === 'mkt_buyer' && a.status === 'verified'
+  const activeOrdersCount = orders.filter(
+    (o) => !['delivered', 'cancelled', 'returned'].includes(o.currentStage)
   ).length;
-  const approvedVendorsCount = kycApplications.filter(
-    (a) => a.role === 'mkt_vendor' && a.status === 'verified'
-  ).length;
-  const pendingModCount = moderationQueue.filter((m) => m.status === 'pending').length;
+  const pendingRegistry = moderationQueue.filter(
+    (m) => m.status === 'pending' && m.type === 'custom_product'
+  );
+  const pendingDisputes = moderationQueue.filter(
+    (m) => m.status === 'pending' && m.type === 'review_dispute'
+  );
+  const exceptionOrders = orders.filter((o) =>
+    ['delayed', 'dispute', 'returned'].includes(o.currentStage)
+  );
 
-  const visibleKyc = kycApplications.filter((app) => {
-    if (roleFilter !== 'all' && app.role !== roleFilter) return false;
-    if (statusFilter !== 'all' && app.status !== statusFilter) return false;
-    return true;
-  });
+  const attentionQueue = [
+    ...pendingKyc.map((app) => ({
+      id: app.id,
+      badge: app.role === 'mkt_vendor' ? 'Vendor KYC' : 'Buyer KYC',
+      tone: 'warning' as const,
+      ref: app.reference,
+      title: `${app.organizationName || app.fullName} — awaiting verification`,
+      time: formatWatDate(app.submittedAt),
+      href: app.role === 'mkt_vendor' ? '/admin/vendors' : '/admin/buyers',
+      cta: 'Review KYC',
+    })),
+    ...pendingRegistry.map((item) => ({
+      id: item.id,
+      badge: 'Registry',
+      tone: 'info' as const,
+      ref: item.id,
+      title: item.title,
+      time: formatWatDate(item.submittedAt),
+      href: '/admin/catalogue',
+      cta: 'Moderate item',
+    })),
+    ...pendingDisputes.map((item) => ({
+      id: item.id,
+      badge: 'Dispute',
+      tone: 'danger' as const,
+      ref: item.id,
+      title: item.title,
+      time: formatWatDate(item.submittedAt),
+      href: '/admin/operations',
+      cta: 'Investigate',
+    })),
+    ...exceptionOrders.map((o) => ({
+      id: o.id,
+      badge: 'Order Exception',
+      tone: 'danger' as const,
+      ref: o.orderNumber,
+      title: `${o.itemsSummary} (${o.currentStage})`,
+      time: `ETA ${o.expectedDeliveryDate}`,
+      href: '/admin/operations',
+      cta: 'Inspect order',
+    })),
+  ];
 
-  const handleKycDecision = (kycId: string, name: string, decision: 'verified' | 'rejected') => {
-    const customReason = (kycReasons[kycId] || '').trim();
-    if (decision === 'rejected' && !customReason) {
-      setBanner({
-        tone: 'error',
-        text: 'Audit policy requires a written reason when rejecting a KYC application.',
-      });
-      return;
-    }
-    const finalReason =
-      customReason || 'Identity & business credentials verified by Marketplace Admin.';
-    reviewKycApplication(kycId, decision, finalReason);
-    setBanner({
-      tone: 'success',
-      text:
-        decision === 'verified'
-          ? `Approved ${name}. Their Buyer/Vendor workspace is now unlocked.`
-          : `Rejected ${name} with audit reason logged.`,
-    });
-  };
+  const queueDonut = [
+    { label: 'Pending KYC Reviews', count: pendingKyc.length, color: '#001237' },
+    { label: 'Registry Moderation', count: pendingRegistry.length, color: '#4FAAA7' },
+    { label: 'Review Disputes', count: pendingDisputes.length, color: '#18243D' },
+    { label: 'Order Exceptions', count: exceptionOrders.length, color: '#94A3B8' },
+  ];
 
-  const handleModerationDecision = (id: string, status: 'approved' | 'rejected') => {
-    const reason = (modReasons[id] || '').trim();
-    if (!reason) {
-      setBanner({
-        tone: 'error',
-        text: 'Audit policy requires a mandatory written decision reason before approving or rejecting.',
-      });
-      return;
-    }
-    decideModerationItem(id, status, reason);
-    setBanner({
-      tone: 'success',
-      text: `Moderation item marked as ${status}.`,
-    });
-  };
+  const stageBars = [
+    { label: 'Submitted', value: rfqs.filter((r) => r.status === 'submitted').length },
+    { label: 'Ack.', value: rfqs.filter((r) => r.status === 'acknowledged').length },
+    { label: 'Quoted', value: rfqs.filter((r) => r.status === 'quoted').length, highlight: true },
+    { label: 'Orders', value: activeOrdersCount },
+    { label: 'Delivered', value: orders.filter((o) => o.currentStage === 'delivered').length },
+    { label: 'Exceptions', value: exceptionOrders.length },
+  ];
 
   return (
-    <div className="space-y-6 pb-8">
-      {/* Admin Header */}
-      <section className="bg-[#001237] text-white rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1.5">
-          <p className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#4FAAA7]">
-            {'// CIVORA MARKETPLACE ADMIN CONSOLE'}
-          </p>
-          <h1 className="text-2xl sm:text-3xl font-extrabold font-['Encode_Sans_Condensed',sans-serif] flex items-center gap-2.5">
-            <ShieldCheck className="w-7 h-7 text-[#4FAAA7]" aria-hidden="true" />
-            <span>Admin Dashboard — KYC Approvals &amp; Moderation</span>
-          </h1>
-          <p className="text-xs sm:text-sm text-white/75 max-w-2xl">
-            Review pending Buyer and Vendor KYC applications to unlock workspace access, moderate custom catalogue items, and adjudicate disputes.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {adminEmail && (
-            <span className="px-3 py-2 rounded-xl text-xs font-mono bg-white/10 border border-white/15 text-[#D8F2F0]">
-              {adminEmail}
-            </span>
-          )}
+    <div className="space-y-6">
+      <PageHeader
+        title="Marketplace operations"
+        subtitle="Monitor vendor onboarding, catalogue quality and procurement activity."
+        secondaryAction={
           <Link
-            href="/kyc/pending"
-            className="px-4 py-2.5 rounded-xl text-xs font-bold bg-[#D8F2F0] text-[#001237] hover:bg-[#4FAAA7] transition-colors"
+            href="/admin/audit"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-slate-200 bg-white text-xs font-bold text-[#001237] hover:bg-slate-50"
           >
-            Applicant Pending View
+            <ScrollText className="w-3.5 h-3.5 text-[#4FAAA7]" /> Audit Logs
           </Link>
-          <button
-            type="button"
-            onClick={() => {
-              signOutAdmin();
-              router.push('/admin/login');
-            }}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold border border-white/25 text-white hover:bg-white/10 transition-colors"
+        }
+        primaryAction={
+          <Link
+            href="/admin/vendors"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#001237] text-white text-xs font-bold hover:bg-[#18243D]"
           >
-            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Sign out</span>
-          </button>
-        </div>
-      </section>
+            <ShieldCheck className="w-3.5 h-3.5 text-[#4FAAA7]" /> Review KYC Queue ({pendingKyc.length})
+          </Link>
+        }
+      />
 
-      {/* KPI Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-2xl p-4">
-          <span className="text-xs text-slate-500 flex items-center gap-1.5">
-            <Clock className="w-3.5 h-3.5 text-amber-600" /> Pending KYC Approvals
-          </span>
-          <p className="text-3xl font-extrabold text-[#001237] mt-1">{pendingKycCount}</p>
+      {/* Reference-Style Asymmetric Bento KPI Row */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <KpiCard
+          label="Active buyers / vendors"
+          value={`${activeBuyersCount} / ${activeVendorsCount}`}
+          badge="Verified"
+          subtext="Scoped marketplace accounts"
+          href="/admin/vendors"
+          linkLabel="Directory"
+          tone="teal"
+        />
+        <KpiCard
+          label="Open RFQs"
+          value={openRfqsCount}
+          badge="Active"
+          subtext="Submitted, ack & quoted"
+          href="/admin/operations"
+          linkLabel="Monitor"
+          tone="default"
+        />
+        <KpiCard
+          label="Active orders"
+          value={activeOrdersCount}
+          badge={`${pendingRegistry.length} registry`}
+          subtext="Confirmed & in fulfilment"
+          href="/admin/catalogue"
+          linkLabel="Catalogue"
+          tone="success"
+        />
+        <HeroMetricCard
+          label="Pending Governance Queue"
+          value={`${attentionQueue.length} item${attentionQueue.length === 1 ? '' : 's'}`}
+          subtext={`${pendingKyc.length} KYC approval(s), ${pendingRegistry.length} registry item(s), ${pendingDisputes.length} dispute(s)`}
+          href="/admin/vendors"
+          linkLabel="Open approval queue"
+          icon={<ShieldCheck className="w-4 h-4" />}
+        />
+      </div>
+
+      {/* Middle Analytics Row */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-5">
+          <DonutBreakdownCard
+            title="Attention Queue Mix"
+            centerLabel="Pending items"
+            items={queueDonut}
+          />
         </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-4">
-          <span className="text-xs text-slate-500 flex items-center gap-1.5">
-            <Building2 className="w-3.5 h-3.5 text-[#4FAAA7]" /> Approved Buyers
-          </span>
-          <p className="text-3xl font-extrabold text-emerald-700 mt-1">{approvedBuyersCount}</p>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-4">
-          <span className="text-xs text-slate-500 flex items-center gap-1.5">
-            <Store className="w-3.5 h-3.5 text-[#3B68DE]" /> Approved Vendors
-          </span>
-          <p className="text-3xl font-extrabold text-emerald-700 mt-1">{approvedVendorsCount}</p>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-4">
-          <span className="text-xs text-slate-500 flex items-center gap-1.5">
-            <Layers className="w-3.5 h-3.5 text-[#001237]" /> Catalogue / Disputes
-          </span>
-          <p className="text-3xl font-extrabold text-[#001237] mt-1">{pendingModCount}</p>
+        <div className="lg:col-span-7">
+          <PillBarChartCard
+            title="Procurement Activity by Stage"
+            subtitle="Real stage counts across current marketplace RFQs and orders."
+            badge="Audited View"
+            bars={stageBars}
+          />
         </div>
       </div>
 
-      {/* Main Tab Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex bg-white border border-slate-200 rounded-xl p-1" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'kyc'}
-            onClick={() => setActiveTab('kyc')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-colors ${
-              activeTab === 'kyc'
-                ? 'bg-[#001237] text-white'
-                : 'text-slate-600 hover:text-[#001237]'
-            }`}
-          >
-            <Users className="w-4 h-4" />
-            <span>Buyer &amp; Vendor KYC ({kycApplications.length})</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'moderation'}
-            onClick={() => setActiveTab('moderation')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-colors ${
-              activeTab === 'moderation'
-                ? 'bg-[#001237] text-white'
-                : 'text-slate-600 hover:text-[#001237]'
-            }`}
-          >
-            <ShieldCheck className="w-4 h-4" />
-            <span>Catalogue &amp; Dispute Moderation ({moderationQueue.length})</span>
-          </button>
-        </div>
-      </div>
-
-      {banner && (
-        <div
-          role={banner.tone === 'error' ? 'alert' : 'status'}
-          className={`rounded-xl px-4 py-3 text-xs font-semibold border ${
-            banner.tone === 'error'
-              ? 'bg-rose-50 border-rose-200 text-rose-900'
-              : 'bg-emerald-50 border-emerald-200 text-emerald-950'
-          }`}
-        >
-          {banner.text}
-        </div>
-      )}
-
-      {/* ================================================================= */}
-      {/* TAB 1: BUYER & VENDOR KYC APPROVAL QUEUE                          */}
-      {/* ================================================================= */}
-      {activeTab === 'kyc' && (
-        <div className="space-y-4">
-          {/* Filters */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by role">
-              {(
-                [
-                  { id: 'all', label: 'All Roles' },
-                  { id: 'mkt_buyer', label: 'Buyers' },
-                  { id: 'mkt_vendor', label: 'Vendors' },
-                ] as const
-              ).map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => setRoleFilter(r.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
-                    roleFilter === r.id
-                      ? 'bg-[#001237] text-white'
-                      : 'bg-[#EEF2F7] text-[#001237] hover:bg-[#D8F2F0]'
-                  }`}
-                >
-                  {r.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by status">
-              {(
-                [
-                  { id: 'all', label: 'All Statuses' },
-                  { id: 'submitted_pending_review', label: 'Pending' },
-                  { id: 'verified', label: 'Approved' },
-                  { id: 'rejected', label: 'Rejected' },
-                ] as const
-              ).map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setStatusFilter(s.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
-                    statusFilter === s.id
-                      ? 'bg-[#4FAAA7] text-[#001237]'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {visibleKyc.length === 0 ? (
-            <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center text-sm text-slate-500">
-              No KYC applications match the selected filters.
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {visibleKyc.map((app) => {
-                const isVendor = app.role === 'mkt_vendor';
-                const isPending = app.status === 'submitted_pending_review';
-                return (
-                  <div
-                    key={app.id}
-                    className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4 shadow-2xs"
-                  >
-                    <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
-                      <div className="space-y-1.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-slate-600">
-                            {app.reference}
-                          </span>
-                          <StatusBadge
-                            label={isVendor ? 'Vendor KYC' : 'Buyer KYC'}
-                            tone={isVendor ? 'purple' : 'info'}
-                          />
-                          <StatusBadge
-                            label={
-                              app.status === 'verified'
-                                ? 'Approved'
-                                : app.status === 'rejected'
-                                  ? 'Rejected'
-                                  : 'Pending Approval'
-                            }
-                            tone={
-                              app.status === 'verified'
-                                ? 'success'
-                                : app.status === 'rejected'
-                                  ? 'danger'
-                                  : 'warning'
-                            }
-                            icon={
-                              app.status === 'verified'
-                                ? 'verified'
-                                : app.status === 'rejected'
-                                  ? 'error'
-                                  : 'clock'
-                            }
-                          />
-                        </div>
-                        <h2 className="text-lg font-bold text-[#001237]">
-                          {app.organizationName || app.fullName || 'New Marketplace Applicant'}
-                        </h2>
-                        <p className="text-xs text-slate-600">
-                          Applicant: <strong>{app.fullName || '—'}</strong> • {app.email || '—'} •{' '}
-                          {app.phone || '—'}
-                        </p>
-                      </div>
-
-                      {app.submittedAt && (
-                        <span className="text-[11px] font-mono text-slate-500 shrink-0">
-                          Submitted:{' '}
-                          {new Date(app.submittedAt).toLocaleString('en-GB', {
-                            day: '2-digit',
-                            month: 'short',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Credentials Grid */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-[#F6F8FB] border border-slate-200/70 rounded-xl p-3.5 text-xs">
-                      <div>
-                        <span className="text-slate-500 block">Location</span>
-                        <strong className="text-[#001237]">
-                          {app.locality}, {app.state}
-                        </strong>
-                      </div>
-                      <div>
-                        <span className="text-slate-500 block">Government ID</span>
-                        <strong className="text-[#001237]">{app.idType}</strong>
-                      </div>
-                      <div>
-                        <span className="text-slate-500 block">
-                          {isVendor ? 'CAC / TIN' : 'Professional / CAC'}
-                        </span>
-                        <strong className="font-mono text-[#001237]">
-                          {isVendor
-                            ? `${app.cacNumber || '—'}${app.tinNumber ? ` • ${app.tinNumber}` : ''}`
-                            : app.professionalId || 'Not supplied'}
-                        </strong>
-                      </div>
-                    </div>
-
-                    {/* Attached Docs */}
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="font-semibold text-slate-600">Documents:</span>
-                      {app.uploadedDocs.map((doc) => (
-                        <span
-                          key={doc}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EEF2F7] text-[#001237] font-medium"
-                        >
-                          <FileCheck className="w-3.5 h-3.5 text-emerald-700" /> {doc}
-                        </span>
-                      ))}
-                    </div>
-
-                    {/* Admin Decision Controls */}
-                    {isPending ? (
-                      <div className="flex flex-col sm:flex-row gap-2.5 pt-2 border-t border-slate-100">
-                        <input
-                          value={kycReasons[app.id] || ''}
-                          onChange={(e) =>
-                            setKycReasons((prev) => ({ ...prev, [app.id]: e.target.value }))
-                          }
-                          placeholder="Audit note (optional for approval, required for rejection)..."
-                          className="flex-1 px-3.5 py-2.5 text-xs bg-[#F6F8FB] border border-slate-200 rounded-xl"
-                        />
-                        <div className="flex gap-2 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleKycDecision(
-                                app.id,
-                                app.organizationName || app.fullName || app.reference,
-                                'verified'
-                              )
-                            }
-                            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-700 text-white hover:bg-emerald-800"
-                          >
-                            <CheckCircle2 className="w-4 h-4" /> Approve Account
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleKycDecision(
-                                app.id,
-                                app.organizationName || app.fullName || app.reference,
-                                'rejected'
-                              )
-                            }
-                            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-rose-700 text-white hover:bg-rose-800"
-                          >
-                            <XCircle className="w-4 h-4" /> Reject
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <p className="text-xs font-semibold text-slate-700 pt-2 border-t border-slate-100">
-                        Audit decision note:{' '}
-                        <span className="font-normal">{app.reviewReason}</span>
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ================================================================= */}
-      {/* TAB 2: CATALOGUE & DISPUTE MODERATION                             */}
-      {/* ================================================================= */}
-      {activeTab === 'moderation' && (
-        <div className="space-y-4">
-          <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-3.5 text-xs text-indigo-950 flex items-center gap-2">
-            <Lock className="w-4 h-4 text-indigo-700 shrink-0" />
-            <span>
-              <strong>Integrity Safeguard:</strong> Moderators can approve/reject registry items and annotate disputed reviews, but direct editing of vendor reliability scores is strictly prohibited.
-            </span>
-          </div>
-
-          {moderationQueue.map((item) => (
-            <div key={item.id} className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
+      {/* Requires Attention Queue */}
+      <SectionCard
+        title="Requires attention"
+        subtitle="Pending KYC verifications, unlisted product registry suggestions, disputes, and order exceptions."
+      >
+        {attentionQueue.length === 0 ? (
+          <p className="text-xs text-slate-500">All operational queues are clear.</p>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {attentionQueue.map((item) => (
+              <div
+                key={item.id}
+                className="py-3 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <StatusBadge
-                      label={
-                        item.type === 'custom_product'
-                          ? 'Custom Product Registry'
-                          : item.type === 'vendor_approval'
-                            ? 'Vendor Verification'
-                            : 'Review Dispute'
-                      }
-                      tone="info"
-                    />
-                    <StatusBadge
-                      label={item.status}
-                      tone={
-                        item.status === 'approved'
-                          ? 'success'
-                          : item.status === 'rejected'
-                            ? 'danger'
-                            : 'warning'
-                      }
-                    />
+                    <StatusBadge label={item.badge} tone={item.tone} />
+                    <span className="font-mono text-[11px] font-bold text-slate-500">
+                      {item.ref}
+                    </span>
+                    <span className="text-[11px] text-slate-400 inline-flex items-center gap-1">
+                      <Clock className="w-3 h-3" /> {item.time}
+                    </span>
                   </div>
-                  <h2 className="text-base font-bold text-[#001237] mt-1.5">{item.title}</h2>
-                  <p className="text-xs text-slate-500">
-                    {item.subtitle} • Submitted by {item.submittedBy}
+                  <p className="text-xs sm:text-sm font-semibold text-[#001237] truncate">
+                    {item.title}
                   </p>
                 </div>
+                <Link
+                  href={item.href}
+                  className="shrink-0 inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[#F4F6F9] hover:bg-[#D8F2F0] text-xs font-bold text-[#001237]"
+                >
+                  <span>{item.cta}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
               </div>
+            ))}
+          </div>
+        )}
+      </SectionCard>
 
-              <p className="text-xs text-slate-700 bg-[#F6F8FB] border border-slate-100 rounded-xl p-3">
-                {item.details}
-              </p>
-
-              {item.status === 'pending' ? (
-                <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
-                  <input
-                    value={modReasons[item.id] || ''}
-                    onChange={(e) =>
-                      setModReasons((prev) => ({ ...prev, [item.id]: e.target.value }))
-                    }
-                    placeholder="Enter mandatory audit reason for decision..."
-                    className="flex-1 px-3 py-2 text-xs bg-[#F6F8FB] border border-slate-200 rounded-xl"
-                  />
-                  <div className="flex gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => handleModerationDecision(item.id, 'approved')}
-                      className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-700 text-white hover:bg-emerald-800"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Approve
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleModerationDecision(item.id, 'rejected')}
-                      className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-700 text-white hover:bg-rose-800"
-                    >
-                      <XCircle className="w-3.5 h-3.5" /> Reject
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <p className="text-xs font-semibold text-slate-700">
-                  Audit decision reason:{' '}
-                  <span className="font-normal">{item.decisionReason}</span>
-                </p>
-              )}
-            </div>
-          ))}
+      {/* Signature Dark-Header Recent Administrative Activity Table */}
+      <SectionCard
+        title="Recent Administrative Activity"
+        subtitle="Append-only audit trail of marketplace decisions (no private data dumps or raw secrets)."
+        action={
+          <Link
+            href="/admin/audit"
+            className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[#F4F6F9] hover:bg-[#D8F2F0] text-xs font-bold text-[#001237]"
+          >
+            <span>Full Audit Log</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        }
+      >
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse min-w-[680px]">
+            <thead>
+              <tr className="bg-[#001237] text-white text-[11px] font-semibold">
+                <th className="py-3 pl-4 pr-3 rounded-l-xl">Date &amp; Time (WAT)</th>
+                <th className="py-3 px-3">Actor</th>
+                <th className="py-3 px-3">Action</th>
+                <th className="py-3 px-3">Target / Reference</th>
+                <th className="py-3 pl-3 pr-4 rounded-r-xl">Reason</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-xs">
+              {auditLogs.slice(0, 6).map((entry) => (
+                <tr key={entry.id} className="hover:bg-[#F4F6F9]/70 transition-colors">
+                  <td className="py-3.5 pl-4 pr-3 font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                    {formatWatDate(entry.timestamp)}
+                  </td>
+                  <td className="py-3.5 px-3 font-bold text-[#001237] whitespace-nowrap">
+                    {entry.actor}
+                  </td>
+                  <td className="py-3.5 px-3 whitespace-nowrap">
+                    <StatusBadge label={entry.action} tone="info" />
+                  </td>
+                  <td className="py-3.5 px-3">
+                    <span className="font-semibold text-[#001237] block">{entry.target}</span>
+                    <span className="font-mono text-[11px] text-slate-400">{entry.reference}</span>
+                  </td>
+                  <td className="py-3.5 pl-3 pr-4 text-slate-600 max-w-xs truncate" title={entry.reason}>
+                    {entry.reason || '—'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      )}
+      </SectionCard>
     </div>
   );
 }
